@@ -44,3 +44,6 @@
  .auth-footer{margin-top:auto;padding-top:26px}
 }
 @media(max-width:360px){.auth-side{padding-left:12px;padding-right:12px}.auth-card{padding:18px 14px}.auth-hero{padding-left:19px}.auth-hero h1{font-size:26px}}
+
+.topTitle{display:flex;align-items:center;gap:9px}.topHeaderCrest{width:32px;height:32px}.headerLogout{display:flex;align-items:center;gap:5px;border:0;background:none;color:#69756d;font-size:11px;font-weight:600;margin-left:6px}.headerLogout:hover{color:#1E7A2E}
+@media(max-width:760px){.topHeaderCrest{width:28px;height:28px}.headerLogout span{display:none}}
