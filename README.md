@@ -1,35 +1,35 @@
-# Sigalagala National Polytechnic — Attachment Management System
+# Sigalagala National Polytechnic — Industrial Attachment Tracker
 
-A role-based, mobile-responsive industrial attachment tracking prototype using Next.js, TypeScript, Tailwind CSS and browser localStorage.
+A mobile-responsive industrial attachment management portal for **Sigalagala National Polytechnic**. The application uses Next.js, TypeScript, Supabase Auth and PostgreSQL, with role-based access for students, HODs, supervisors, industrial supervisors and System Admins.
 
-## Run locally
+## Local development
+
 ```bash
 npm install
 npm run dev
 ```
-Open http://localhost:3000. Production build: `npm run build`.
 
-## Presentation accounts
-| Role | Username | Password |
-|---|---|---|
-| Student | DIT/1234/24 | 123456 |
-| Lecturer / HOD | EMP/HOD/001 | 123456 |
-| Supervisor | SUP/OBANDA/01 | 123456 |
-| Admin | ADMIN/001 | 123456 |
+Open http://localhost:3000. Run checks with `npx tsc --noEmit` and `npm run build`.
 
-## Features
-- Role-based login and browser-persisted session.
-- HOD dashboard, attendance summaries, filters and placement register.
-- Student profile, device geolocation check-in, daily logbook and history.
-- Supervisor review and approval/rejection with comments.
-- Skills progress based on approved logbook entries.
-- Printable report with Save as PDF through the browser print dialog.
-- Messages, notifications and change-password workflow.
+## Account onboarding
 
-## Important limitations
-This is a presentation prototype. Data is stored in the browser's localStorage and is not synchronized between users, devices or browsers. Shared demo credentials and client-side role checks are not secure authentication. Do not use real student personal data or treat GPS check-ins as tamper-proof evidence. Production deployment requires a server-side database, secure authentication, authorization, audit logs, backups and validated location policies.
+The portal uses institution-controlled onboarding:
 
-The crest in this build is a temporary visual placeholder, not an official logo file. Replace it with an approved institutional asset before publication. The official portal URL could not be directly inspected for pixel-level details during this rebuild; the UI follows the requested ABN-style structure and the green/orange institutional crest identity.
+- The authorised Sigalagala ICT office creates the first System Admin through the one-time, token-protected `/setup-admin` flow.
+- The System Admin provisions HOD and supervisor accounts through **User Management**.
+- Students are pre-registered with their official admission number and institutional email, then complete student signup.
+- There is no public System Admin or staff registration.
 
-## Deploy to Vercel
-Import this GitHub repository at https://vercel.com/new. Choose Next.js and deploy from `main`. No environment variables are required.
+See [docs/ADMIN_ONBOARDING.md](docs/ADMIN_ONBOARDING.md) for the operational handover sequence and required environment variables.
+
+## Backend and security
+
+Supabase provides authentication, PostgreSQL data storage, row-level security and the private attachment-document storage bucket. The Supabase service-role key is used only by server-side routes and must never be exposed with a `NEXT_PUBLIC_` prefix. Apply the repository migrations to the configured Supabase project before production use.
+
+## Deployment
+
+Deploy the `main` branch to Vercel. Configure the Supabase environment variables and the one-time `INITIAL_ADMIN_SETUP_TOKEN` as described in the onboarding guide. Remove the bootstrap token from Vercel immediately after the first System Admin is created.
+
+## Ownership
+
+© 2026 Obanda Global Tech Solutions. All rights reserved.
