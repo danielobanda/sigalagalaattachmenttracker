@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from "react";
 import {usePathname,useRouter} from "next/navigation";
 import Link from "next/link";
 import {Activity,AlertCircle, Bell,BookOpen,Building2,CalendarDays,Camera,Check,CheckCircle2,ChevronDown,ClipboardList,FileBarChart,FileText,GraduationCap,Home,LogOut,Mail,MapPin,Menu,Plus,Printer,Search,Settings,ShieldCheck,Trash2,User,Users,X,Edit3,Save,LockKeyhole} from "lucide-react";
-import {initialStudents,StudentRecord} from "@/lib/data";
+import {initialStudents} from "@/lib/data";
 type Role="Student"|"Lecturer / HOD"|"Supervisor"|"Admin";
 type UserRec={username:string;password:string;role:Role;name:string;course?:string;company?:string;department?:string};
 type Log={id:string;student:string;adm:string;company:string;date:string;task:string;status:"Pending"|"Approved"|"Rejected";comment:string;skill:string};
