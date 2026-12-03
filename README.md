@@ -1,28 +1,35 @@
-# Sigalagala Attachment Tracker
+# Sigalagala National Polytechnic — Attachment Management System
 
-A responsive Next.js demonstration prototype for monitoring industrial attachment at Sigalagala National Polytechnic.
+A role-based, mobile-responsive industrial attachment tracking prototype using Next.js, TypeScript, Tailwind CSS and browser localStorage.
 
 ## Run locally
-
 ```bash
 npm install
 npm run dev
 ```
-
 Open http://localhost:3000. Production build: `npm run build`.
 
+## Presentation accounts
+| Role | Username | Password |
+|---|---|---|
+| Student | DIT/1234/24 | 123456 |
+| Lecturer / HOD | EMP/HOD/001 | 123456 |
+| Supervisor | SUP/OBANDA/01 | 123456 |
+| Admin | ADMIN/001 | 123456 |
+
 ## Features
-- HOD dashboard with search, course/location filters, attendance indicators and course summary.
-- Student portal with simulated GPS check-in, mock photo selection and interactive digital logbook.
-- Supervisor approval and rejection workflow.
-- Printable student attachment report.
-- Responsive navigation and Sigalagala blue/orange visual identity.
+- Role-based login and browser-persisted session.
+- HOD dashboard, attendance summaries, filters and placement register.
+- Student profile, device geolocation check-in, daily logbook and history.
+- Supervisor review and approval/rejection with comments.
+- Skills progress based on approved logbook entries.
+- Printable report with Save as PDF through the browser print dialog.
+- Messages, notifications and change-password workflow.
 
-## Demo accounts
-No authentication is configured. Use the landing-page links to open the HOD dashboard or student portal. Supervisor and report pages are available from the sidebar.
+## Important limitations
+This is a presentation prototype. Data is stored in the browser's localStorage and is not synchronized between users, devices or browsers. Shared demo credentials and client-side role checks are not secure authentication. Do not use real student personal data or treat GPS check-ins as tamper-proof evidence. Production deployment requires a server-side database, secure authentication, authorization, audit logs, backups and validated location policies.
 
-## Demo data notice
-All student names, placements, attendance, coordinates and progress are sample presentation data. Check-in coordinates and photo uploads are simulated; no backend or persistent database is connected. Browser state resets when the page is refreshed.
+The crest in this build is a temporary visual placeholder, not an official logo file. Replace it with an approved institutional asset before publication. The official portal URL could not be directly inspected for pixel-level details during this rebuild; the UI follows the requested ABN-style structure and the green/orange institutional crest identity.
 
 ## Deploy to Vercel
-Import this GitHub repository at https://vercel.com/new. Select Next.js and deploy from the `main` branch. No environment variables are required.
+Import this GitHub repository at https://vercel.com/new. Choose Next.js and deploy from `main`. No environment variables are required.
