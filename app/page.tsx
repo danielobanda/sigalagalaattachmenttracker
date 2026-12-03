@@ -1,1 +1,1 @@
-import {Landing} from "@/components/TrackerApp"; export default function Home(){return <Landing/>;}
+import {PortalApp} from "@/components/TrackerApp"; export default function Page(){return <PortalApp/>;}
