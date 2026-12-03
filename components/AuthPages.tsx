@@ -90,6 +90,6 @@ export function AuthPages() {
       </div>
       {!forgot&&!updatePassword&&<p className="auth-switch">{signup?"Already have an account?":"Don't have an account?"} <a href={signup?"/login":"/signup"}>{signup?"Log In":"Sign Up"}</a></p>}
       {(forgot||updatePassword)&&<p className="auth-switch"><a href="/login">Back to Log In</a></p>}
-    </div><footer className="auth-footer">Copyright © 2026 - ABNO Softwares International</footer></section>
+    </div><footer className="auth-footer">© 2026 Obanda Global Tech Solutions. All rights reserved.</footer></section>
   </main>;
 }
