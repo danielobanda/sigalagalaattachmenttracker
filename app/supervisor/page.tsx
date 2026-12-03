@@ -1,1 +1,1 @@
-import {Supervisor} from "@/components/TrackerApp"; export default function Page(){return <Supervisor/>;}
+import {PortalApp} from "@/components/TrackerApp"; export default function Page(){return <PortalApp/>;}
