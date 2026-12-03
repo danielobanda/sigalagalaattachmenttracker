@@ -1,1 +1,1 @@
-import {PortalApp} from "@/components/TrackerApp"; export default function Page(){return <PortalApp/>;}
+import {redirect} from "next/navigation"; export default function Page(){redirect("/reports");}
