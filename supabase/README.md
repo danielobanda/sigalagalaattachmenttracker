@@ -15,14 +15,14 @@ Set these in Vercel for Preview and Production, then redeploy:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://mieldblztvqghbdmnviy.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY\nSUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SECRET_KEY
 ```
 
-The publishable key is intended for browser use. Never put a Supabase secret/service-role key in a `NEXT_PUBLIC_*` variable or commit it to GitHub.
+The publishable key is intended for browser use. The server-side username-to-account lookup and password-reset endpoints require `SUPABASE_SERVICE_ROLE_KEY`, configured only as a server-side Vercel environment variable. Never put this secret in a `NEXT_PUBLIC_*` variable or commit it to GitHub. Retrieve it from Supabase Dashboard → Project Settings → API Keys → Secret key.
 
 ## Authentication configuration still required
 
-The current portal's username-only sign-in and password-reset experience must be connected to a verified account-provisioning flow before real users are invited. Do not turn off email confirmation or enable open staff/admin registration as a shortcut. Staff and administrator roles must be provisioned by an authorized administrator; public signup is restricted to the student role by the database auth trigger.
+Signup now creates a Supabase Auth account using the student's real email address and stores their admission/staff username in the profile. Email confirmation should remain enabled. The login API securely resolves that username to the account's verified email using the server-only service key, then authenticates with the submitted password. Password reset sends a recovery email without revealing whether a username exists. Staff and administrator roles must be provisioned by an authorized administrator; public signup is restricted to the student role by the database auth trigger.
 
 ## Security
 
