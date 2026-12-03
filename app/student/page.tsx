@@ -1,1 +1,1 @@
-import {Student} from "@/components/TrackerApp"; export default function Page(){return <Student/>;}
+import {PortalApp} from "@/components/TrackerApp"; export default function Page(){return <PortalApp/>;}
