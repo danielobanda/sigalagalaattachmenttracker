@@ -68,7 +68,7 @@ export function AuthPages() {
     } finally { setLoading(false); }
   }
 
-  const heading=signup?"Account Registration":forgot?"Forgot Password":updatePassword?"Set New Password":"Hi, welcome";
+  const heading=signup?"Account Registration":forgot?"Forgot Password":updatePassword?"Set New Password":"Habari, welcome";
   const subtitle=signup?"Create your student portal account":forgot?"Enter your admission or staff number":updatePassword?"Choose a new secure password":"Please fill in your details to login";
   return <main className="auth-shell">
     <section className="auth-hero" aria-label="Sigalagala National Polytechnic campus entrance"><div className="auth-hero-shade"/><h1>Skills to Transform<br/>Livelihoods</h1></section>
