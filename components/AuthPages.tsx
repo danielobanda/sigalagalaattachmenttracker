@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
 
@@ -40,7 +40,7 @@ export function AuthPages() {
     if (existing.user && pathname !== "/") router.replace(existing.user.role === "Student" ? "/student" : existing.user.role === "Supervisor" ? "/supervisor" : "/dashboard");
   }, [pathname, router]);
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError(""); setSuccess("");
     const store = readStore();
     const accounts: Account[] = store.accounts?.length ? store.accounts : DEMO;
