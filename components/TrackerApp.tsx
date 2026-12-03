@@ -21,7 +21,7 @@ const seedLogs:Log[]=[
 {id:"L005",student:"Jane Wanjiru",adm:"EEE/2311/24",company:"Kenya Power",date:"2026-12-03",task:"Assisted with inspection of distribution board labelling and safety checklist.",status:"Pending",comment:"",skill:"Electrical"}];
 const KEY="snp-attachment-system-v2";
 const nav=[["Dashboard","/dashboard",Home],["My Profile","/profile",User],["Attachment Placement","/placement",Building2],["Daily Logbook & Check-in","/logbook",BookOpen],["Supervisor Approval","/approvals",ShieldCheck],["Skills & Progress","/skills",Activity],["Reports & Transcript","/reports",FileBarChart],["Messages / Notifications","/messages",Mail],["Settings / Change Password","/settings",Settings]] as const;
-function Crest(){return <div className="crest" aria-label="Sigalagala National Polytechnic crest placeholder"><span>SNP</span><small>QUALITY TRAINING</small></div>}
+function Crest(){return <img className="crest" src="/sigalagala-crest.jpg" alt="Sigalagala National Polytechnic official crest"/>}
 function Institute({compact=false}:{compact?:boolean}){return <div className="institute"><Crest/><div><b>SIGALAGALA NATIONAL POLYTECHNIC</b><small>{compact?"STAFF / STUDENT PORTAL":"P.O. BOX 2966-50100, KAKAMEGA  |  info@sigalagalapoly.ac.ke  |  +254 725 663 322"}</small></div></div>}
 function readStore(){if(typeof window==="undefined")return null;try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch{return null}}
 function saveStore(data:any){localStorage.setItem(KEY,JSON.stringify(data))}
