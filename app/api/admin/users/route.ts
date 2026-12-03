@@ -1,0 +1,129 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+const projectUrl = () => process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const adminClient = () => createSupabaseClient(projectUrl(), serviceKey(), { auth: { autoRefreshToken: false, persistSession: false } });
+
+async function authorize() {
+  const session = await createClient();
+  const { data: { user }, error } = await session.auth.getUser();
+  if (error || !user) return { response: NextResponse.json({ error: "Please sign in." }, { status: 401 }) };
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { response: NextResponse.json({ error: "Account management is not configured on the server." }, { status: 503 }) };
+  }
+  const admin = adminClient();
+  const { data: profile } = await admin.from("profiles").select("id,role,is_active").eq("id", user.id).maybeSingle();
+  if (!profile || profile.role !== "admin" || !profile.is_active) {
+    return { response: NextResponse.json({ error: "Administrator access is required." }, { status: 403 }) };
+  }
+  return { user, admin };
+}
+
+export async function GET() {
+  try {
+    const auth = await authorize();
+    if ("response" in auth) return auth.response;
+    const [profiles, students, departments] = await Promise.all([
+      auth.admin.from("profiles").select("id,username,full_name,role,department_id,phone,is_active,contact_email,created_at").order("created_at", { ascending: false }),
+      auth.admin.from("students").select("id,admission_number,full_name,department_id,course,academic_year,phone,email,profile_id,created_at").order("created_at", { ascending: false }),
+      auth.admin.from("departments").select("id,name,code").order("name"),
+    ]);
+    const failure = profiles.error || students.error || departments.error;
+    if (failure) return NextResponse.json({ error: "Unable to load account records." }, { status: 500 });
+    return NextResponse.json({ users: profiles.data, students: students.data, departments: departments.data }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Unable to load account records." }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const auth = await authorize();
+    if ("response" in auth) return auth.response;
+    const body = await request.json();
+    const kind = body?.kind;
+    const fullName = typeof body?.fullName === "string" ? body.fullName.trim() : "";
+    const username = typeof body?.username === "string" ? body.username.trim() : "";
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const departmentId = typeof body?.departmentId === "string" && body.departmentId ? body.departmentId : null;
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    if (!fullName || !username || username.length < 3 || username.length > 80) {
+      return NextResponse.json({ error: "Enter a full name and a valid username/admission number." }, { status: 400 });
+    }
+    const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
+    const { data: existingStudent } = await auth.admin.from("students").select("id").eq("admission_number", username).maybeSingle();
+    if (existing || existingStudent) return NextResponse.json({ error: "That username or admission number is already registered." }, { status: 409 });
+
+    if (kind === "student") {
+      const course = typeof body?.course === "string" ? body.course.trim() : "";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !course) {
+        return NextResponse.json({ error: "Student pre-registration requires a valid email address and course." }, { status: 400 });
+      }
+      const { data, error } = await auth.admin.from("students").insert({
+        admission_number: username, full_name: fullName, email, course,
+        department_id: departmentId, phone: phone || null,
+        academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
+      }).select("id,admission_number,full_name,email,course,department_id,profile_id").single();
+      if (error || !data) return NextResponse.json({ error: error?.code === "23505" ? "That admission number is already registered." : "Student pre-registration failed." }, { status: 400 });
+      await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_pre_registered", entity_table: "students", entity_id: data.id, metadata: { admission_number: username } });
+      return NextResponse.json({ ok: true, student: data, message: "Student pre-registered. They can now complete signup using this admission number and the same email." }, { status: 201 });
+    }
+
+    const allowedRoles = ["hod", "supervisor", "industrial_supervisor"];
+    const role = typeof body?.role === "string" ? body.role : "";
+    if (kind !== "staff" || !allowedRoles.includes(role)) {
+      return NextResponse.json({ error: "Choose a permitted staff role. System Admin accounts cannot be created here." }, { status: 400 });
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "A valid staff email address is required." }, { status: 400 });
+    }
+    const { data: duplicateEmail } = await auth.admin.from("profiles").select("id").eq("contact_email", email).maybeSingle();
+    if (duplicateEmail) return NextResponse.json({ error: "That email is already linked to a portal account." }, { status: 409 });
+    const temporaryPassword = randomBytes(12).toString("base64url") + "aA1!";
+    const { data: created, error } = await auth.admin.auth.admin.createUser({
+      email, password: temporaryPassword, email_confirm: true,
+      app_metadata: { portal_role: role },
+      user_metadata: { username, full_name: fullName },
+    });
+    if (error || !created.user) return NextResponse.json({ error: "Staff account could not be created. Check that the email is not already used in Supabase Auth." }, { status: 400 });
+    const { error: profileError } = await auth.admin.from("profiles").update({
+      username, full_name: fullName, contact_email: email, phone: phone || null, department_id: departmentId, is_active: true,
+    }).eq("id", created.user.id);
+    if (profileError) {
+      await auth.admin.auth.admin.deleteUser(created.user.id);
+      return NextResponse.json({ error: "The staff profile could not be completed; the incomplete Auth account was rolled back." }, { status: 500 });
+    }
+    await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "staff_account_created", entity_table: "profiles", entity_id: created.user.id, metadata: { username, role } });
+    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, temporaryPassword, message: "Staff account created. Share the temporary password securely and ask the user to change it after signing in." }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Unable to create this account right now." }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await authorize();
+    if ("response" in auth) return auth.response;
+    const body = await request.json();
+    const targetId = typeof body?.userId === "string" ? body.userId : "";
+    const isActive = body?.isActive;
+    if (!targetId || typeof isActive !== "boolean") return NextResponse.json({ error: "A user and active status are required." }, { status: 400 });
+    if (targetId === auth.user.id && !isActive) return NextResponse.json({ error: "You cannot deactivate your own administrator account." }, { status: 400 });
+    const { data: target } = await auth.admin.from("profiles").select("id,role,is_active").eq("id", targetId).maybeSingle();
+    if (!target) return NextResponse.json({ error: "Account not found." }, { status: 404 });
+    if (target.role === "admin" && !isActive) {
+      const { count } = await auth.admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
+      if ((count || 0) <= 1) return NextResponse.json({ error: "The last active administrator cannot be deactivated." }, { status: 400 });
+    }
+    const { error } = await auth.admin.from("profiles").update({ is_active: isActive }).eq("id", targetId);
+    if (error) return NextResponse.json({ error: "Account status could not be updated." }, { status: 500 });
+    await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: isActive ? "account_activated" : "account_deactivated", entity_table: "profiles", entity_id: targetId });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Unable to update account status." }, { status: 500 });
+  }
+}
