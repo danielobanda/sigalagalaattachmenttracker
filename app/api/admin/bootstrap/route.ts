@@ -40,9 +40,9 @@ export async function POST(request: NextRequest) {
     !fullName || fullName.length > 120 ||
     username.length < 3 || username.length > 80 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    password.length < 12 || password.length > 128
+    password.length < 6 || password.length > 128
   ) {
-    return NextResponse.json({ error: "Enter your name, username, valid email and a password of 12–128 characters." }, { status: 400 });
+    return NextResponse.json({ error: "Enter your name, username, valid email and a password of 6–128 characters." }, { status: 400 });
   }
 
   const admin = createSupabaseClient(url, key, {
