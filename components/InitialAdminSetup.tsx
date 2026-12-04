@@ -64,7 +64,7 @@ export default function InitialAdminSetup() {
         <label>Administrator username<input required minLength={3} maxLength={80} value={username} onChange={e=>setUsername(e.target.value)}/></label>
         <label>Official institutional email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
         <label>Strong password (minimum 6 characters)<input required type="password" minLength={6} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/></label>
-        <button className="userSubmit" disabled={busy||!token}>{busy?"Creating…":"Create first System Admin"}</button>
+        <button className="userSubmit" disabled={busy}>{busy?"Creating…":"Create first System Admin"}</button>
       </form>
       <small className="userHelp">The ICT office must remove INITIAL_ADMIN_SETUP_TOKEN from Vercel after successful setup and handover. Never share the private setup link or administrator password publicly.</small>
     </section>
