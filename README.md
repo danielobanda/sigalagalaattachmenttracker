@@ -16,12 +16,13 @@ Open http://localhost:3000. Run checks with `npx tsc --noEmit` and `npm run buil
 The portal uses institution-controlled onboarding:
 
 - The **Sigalagala ICT Manager / ICT office** is the sole authorized authority for initiating and controlling the one-time first System Admin setup at `/setup-admin`.
-- The ICT office securely controls the one-time setup token, verifies the designated first administrator and removes the token from Vercel immediately after successful handover.
+- The ICT office creates a private setup link; the Admin setup page does not ask the user to type a token.
+- The ICT office verifies the designated first administrator and removes the server-side setup token from Vercel immediately after successful handover.
 - The first System Admin provisions HOD and supervisor accounts through **User Management**.
 - Students are pre-registered with their official admission number and institutional email, then complete student signup.
 - There is no public System Admin or staff registration.
 
-See [docs/ADMIN_ONBOARDING.md](docs/ADMIN_ONBOARDING.md) for the operational handover sequence and required environment variables.
+See [docs/ADMIN_ONBOARDING.md](docs/ADMIN_ONBOARDING.md) for the secure link procedure, operational handover sequence and required environment variables.
 
 ## Backend and security
 
