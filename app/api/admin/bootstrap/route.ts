@@ -1,25 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
-function validSetupToken(configured: string | undefined, provided: string | null) {
-  if (!configured || !provided) return false;
-  const expected = Buffer.from(configured, "utf8");
-  const actual = Buffer.from(provided, "utf8");
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
 export async function POST(request: NextRequest) {
-  const configuredToken = process.env.INITIAL_ADMIN_SETUP_TOKEN;
-  const providedToken = request.headers.get("x-bootstrap-token");
-  if (!validSetupToken(configuredToken, providedToken)) {
-    return NextResponse.json({ error: "Setup token is invalid or setup is disabled." }, { status: 403 });
-  }
-
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const allowedEmail = (process.env.INITIAL_ADMIN_ALLOWED_EMAIL || "").trim().toLowerCase();
+
+  if (!allowedEmail) {
+    return NextResponse.json({ error: "First administrator registration is not configured. Contact the system administrator." }, { status: 503 });
+  }
   if (!url || !key) {
     return NextResponse.json({ error: "Server authentication is not configured." }, { status: 503 });
   }
@@ -28,7 +19,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid setup request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid registration request." }, { status: 400 });
   }
 
   const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
@@ -43,6 +34,10 @@ export async function POST(request: NextRequest) {
     password.length < 6 || password.length > 128
   ) {
     return NextResponse.json({ error: "Enter your name, username, valid email and a password of 6–128 characters." }, { status: 400 });
+  }
+
+  if (email !== allowedEmail) {
+    return NextResponse.json({ error: "This email address is not authorized for first administrator registration." }, { status: 403 });
   }
 
   const admin = createSupabaseClient(url, key, {
@@ -62,6 +57,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Initial setup has already been completed." }, { status: 409 });
   }
 
+  // The allowlisted email is auto-confirmed to preserve the existing first-admin
+  // setup flow. Only use an email address controlled by the designated admin.
   const { data, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
@@ -97,6 +94,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    message: "Initial System Admin created. Remove INITIAL_ADMIN_SETUP_TOKEN from Vercel after signing in.",
+    message: "Initial System Admin created. First-administrator registration is now permanently closed.",
   }, { status: 201 });
 }

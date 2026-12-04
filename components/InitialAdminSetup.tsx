@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
 export default function InitialAdminSetup() {
-  const [token,setToken]=useState("");
   const [fullName,setFullName]=useState("");
   const [username,setUsername]=useState("");
   const [email,setEmail]=useState("");
@@ -12,32 +11,20 @@ export default function InitialAdminSetup() {
   const [success,setSuccess]=useState("");
   const [busy,setBusy]=useState(false);
 
-  useEffect(() => {
-    const linkToken = window.location.hash.slice(1);
-    if (linkToken) {
-      setToken(linkToken);
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-  }, []);
-
   async function submit(e:FormEvent) {
     e.preventDefault();
-    if (!token) {
-      setError("This setup link is missing its ICT authorization. Request a fresh secure setup link from the Sigalagala ICT office.");
-      return;
-    }
     setBusy(true); setError(""); setSuccess("");
     try {
       const r=await fetch("/api/admin/bootstrap",{
         method:"POST",
-        headers:{"Content-Type":"application/json","x-bootstrap-token":token},
+        headers:{"Content-Type":"application/json"},
         body:JSON.stringify({fullName,username,email,password})
       });
       const d=await r.json();
-      if(!r.ok) throw new Error(d.error||"Setup failed.");
-      setSuccess(d.message); setToken(""); setPassword("");
+      if(!r.ok) throw new Error(d.error||"Registration failed.");
+      setSuccess(d.message); setPassword("");
     } catch(e) {
-      setError(e instanceof Error?e.message:"Setup failed.");
+      setError(e instanceof Error?e.message:"Registration failed.");
     } finally {
       setBusy(false);
     }
@@ -47,26 +34,24 @@ export default function InitialAdminSetup() {
     <header className="userAdminHeader"><Link href="/login">Back to sign in</Link><span>INSTITUTIONAL ACCOUNT SETUP</span></header>
     <section className="bootstrapCard">
       <h1>First System Administrator</h1>
-      <p><strong>Authorized authority: Sigalagala ICT Manager / ICT office.</strong> Only the ICT Manager or an ICT officer acting under the ICT office's authorization may initiate this one-time setup. The ICT office controls and issues the secure setup link to the designated person.</p>
-      <div className="userHelp"><strong>Controlled onboarding process</strong><ol>
-        <li>The Sigalagala ICT Manager authorizes the initial setup and identifies the designated first System Admin.</li>
-        <li>The ICT office creates and securely provides a private, one-time setup link to the authorized person.</li>
-        <li>The designated administrator completes the account details using their official institutional information.</li>
-        <li>The ICT office verifies sign-in and securely hands over account control. The new System Admin then creates HOD and supervisor accounts.</li>
-        <li>Students are pre-registered with their official admission number and email, then complete their own signup.</li>
+      <p>This separate registration page is reserved for the pre-approved first administrator. The server accepts only the email address configured by the institution. It is not an open registration page.</p>
+      <div className="userHelp"><strong>One-time onboarding</strong><ol>
+        <li>Enter the approved administrator details and create a password of at least 6 characters.</li>
+        <li>The server checks the approved email address and confirms that no administrator profile has already been created.</li>
+        <li>After successful creation, the database permanently closes first-Admin registration.</li>
+        <li>The first System Admin can then create HOD and supervisor accounts through User &amp; Access Management.</li>
       </ol></div>
-      <div className="userAlert">This is not public Admin registration. An ICT-authorized setup link is required, and the database permits first-Admin setup only once.</div>
-      {!token && !success && <div className="userAlert">Open the private setup link issued by the Sigalagala ICT office. If you reached this page without that link, contact the ICT office.</div>}
+      <div className="userAlert">Registration is restricted to the email configured in Vercel as INITIAL_ADMIN_ALLOWED_EMAIL. The database also enforces one-time setup.</div>
       {error&&<div className="userAlert error">{error}</div>}
       {success&&<div className="userAlert success">{success} <Link href="/login">Sign in</Link></div>}
       <form onSubmit={submit} className="userAdminForm bootstrapForm">
-        <label>Full name of designated first administrator<input required value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
-        <label>Administrator username<input required minLength={3} maxLength={80} value={username} onChange={e=>setUsername(e.target.value)}/></label>
-        <label>Official institutional email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-        <label>Strong password (minimum 6 characters)<input required type="password" minLength={6} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/></label>
+        <label>Full name<input required value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name"/></label>
+        <label>Administrator username<input required minLength={3} maxLength={80} value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username"/></label>
+        <label>Approved email address<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/></label>
+        <label>Password (minimum 6 characters)<input required type="password" minLength={6} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/></label>
         <button className="userSubmit" disabled={busy}>{busy?"Creating…":"Create first System Admin"}</button>
       </form>
-      <small className="userHelp">The ICT office must remove INITIAL_ADMIN_SETUP_TOKEN from Vercel after successful setup and handover. Never share the private setup link or administrator password publicly.</small>
+      <small className="userHelp">After the first Admin is created, this registration route will remain visible but the server will reject further attempts. Never share the administrator password.</small>
     </section>
     <footer className="userAdminFoot bootstrapFoot">© 2026 Obanda Global Tech Solutions. All rights reserved.</footer>
   </main>;
