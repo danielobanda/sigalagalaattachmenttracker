@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (
     !fullName || fullName.length > 120 ||
     username.length < 3 || username.length > 80 ||
-    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
     password.length < 6 || password.length > 128
   ) {
     return NextResponse.json({ error: "Enter your name, username, valid email and a password of 6–128 characters." }, { status: 400 });
