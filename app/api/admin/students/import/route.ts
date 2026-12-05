@@ -78,7 +78,11 @@ async function readRows(file: File) {
   if (!sheet) throw new Error("The Excel workbook has no worksheet.");
   const matrix: string[][] = [];
   sheet.eachRow({ includeEmpty: false }, row => {
-    matrix.push(row.values.slice(1).map((cell: any) => cell?.text ?? cell?.result ?? cell ?? ""));
+    const values: string[] = [];
+    row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
+      values[columnNumber - 1] = cell.text || String(cell.value ?? "");
+    });
+    matrix.push(values);
   });
   return mapRows(matrix);
 }
