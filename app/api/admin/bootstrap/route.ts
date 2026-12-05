@@ -6,11 +6,7 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const allowedEmail = (process.env.INITIAL_ADMIN_ALLOWED_EMAIL || "").trim().toLowerCase();
 
-  if (!allowedEmail) {
-    return NextResponse.json({ error: "First administrator registration is not configured. Contact the system administrator." }, { status: 503 });
-  }
   if (!url || !key) {
     return NextResponse.json({ error: "Server authentication is not configured." }, { status: 503 });
   }
@@ -30,14 +26,10 @@ export async function POST(request: NextRequest) {
   if (
     !fullName || fullName.length > 120 ||
     username.length < 3 || username.length > 80 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
     password.length < 6 || password.length > 128
   ) {
     return NextResponse.json({ error: "Enter your name, username, valid email and a password of 6–128 characters." }, { status: 400 });
-  }
-
-  if (email !== allowedEmail) {
-    return NextResponse.json({ error: "This email address is not authorized for first administrator registration." }, { status: 403 });
   }
 
   const admin = createSupabaseClient(url, key, {
@@ -57,8 +49,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Initial setup has already been completed." }, { status: 409 });
   }
 
-  // The allowlisted email is auto-confirmed to preserve the existing first-admin
-  // setup flow. Only use an email address controlled by the designated admin.
+  // First-admin creation is open only while the database has no profiles.
+  // The database trigger enforces this atomically so concurrent requests cannot
+  // create more than one initial administrator.
   const { data, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
@@ -94,6 +87,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    message: "Initial System Admin created. First-administrator registration is now permanently closed.",
+    email,
+    message: "System Admin account created. You can now sign in.",
   }, { status: 201 });
 }
