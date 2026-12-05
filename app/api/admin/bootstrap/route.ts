@@ -61,11 +61,38 @@ export async function POST(request: NextRequest) {
   });
 
   if (createError || !data.user) {
+    const message = createError?.message ?? "Supabase did not return a user account.";
+    const code = createError?.code ?? "";
+
+    // Do not label every Auth/trigger failure as a duplicate email. Supabase
+    // can reject creation for database-trigger, configuration, or validation
+    // errors even when the email is not present in auth.users.
+    console.error("Initial administrator creation failed:", { code, message });
+
+    if (
+      code === "email_exists" ||
+      /already registered|email.*already.*(exist|use)|duplicate key.*email/i.test(message)
+    ) {
+      return NextResponse.json({
+        error: "This email is already registered in Supabase Auth. Use the sign-in page or another email address.",
+      }, { status: 409 });
+    }
+
+    if (/Initial administrator setup has already been completed/i.test(message)) {
+      return NextResponse.json({
+        error: "Initial setup has already been completed. Sign in with the existing administrator account.",
+      }, { status: 409 });
+    }
+
+    if (/Registration must match a student record/i.test(message)) {
+      return NextResponse.json({
+        error: "The database applied the student-registration rule to the administrator account. The admin role trigger needs correction; this is not an existing-email problem.",
+      }, { status: 500 });
+    }
+
     return NextResponse.json({
-      error: createError?.message.includes("Initial administrator setup has already been completed")
-        ? "Initial setup has already been completed."
-        : "Could not create the first administrator. Confirm the email is not already registered.",
-    }, { status: 409 });
+      error: "Administrator creation failed because of a Supabase Auth or database error. The email was not confirmed as a duplicate. Please retry after the server configuration is checked.",
+    }, { status: 500 });
   }
 
   const { data: profile, error: profileError } = await admin
