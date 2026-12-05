@@ -1,5 +1,5 @@
-import InitialAdminSetup from "@/components/InitialAdminSetup";
+import { redirect } from "next/navigation";
 
 export default function FirstAdminRegisterPage() {
-  return <InitialAdminSetup />;
+  redirect("/admin/register");
 }
