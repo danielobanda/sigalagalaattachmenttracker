@@ -49,15 +49,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Initial setup has already been completed." }, { status: 409 });
   }
 
-  // First-admin creation is open only while the database has no profiles.
-  // The database trigger enforces this atomically so concurrent requests cannot
-  // create more than one initial administrator.
+  // Issue a short-lived, server-generated handoff token. The database trigger
+  // accepts this token only once and only for the email reserved here. This
+  // avoids depending on Auth propagating app_metadata before its INSERT trigger.
+  const bootstrapToken = crypto.randomUUID();
+  const { error: reservationError } = await admin.rpc("reserve_initial_admin_bootstrap", {
+    p_email: email,
+    p_token: bootstrapToken,
+  });
+  if (reservationError) {
+    console.error("Initial administrator reservation failed:", reservationError);
+    return NextResponse.json({ error: "Unable to reserve the first administrator setup. Please retry." }, { status: 500 });
+  }
+
+  // The database trigger consumes the one-time reservation atomically.
   const { data, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
     app_metadata: { portal_role: "admin" },
-    user_metadata: { username, full_name: fullName },
+    user_metadata: { username, full_name: fullName, bootstrap_token: bootstrapToken },
   });
 
   if (createError || !data.user) {
@@ -93,6 +104,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       error: "Administrator creation failed because of a Supabase Auth or database error. The email was not confirmed as a duplicate. Please retry after the server configuration is checked.",
     }, { status: 500 });
+  }
+
+  // Remove the transient handoff token and persist the trusted role metadata.
+  const { error: metadataError } = await admin.auth.admin.updateUserById(data.user.id, {
+    app_metadata: { portal_role: "admin" },
+    user_metadata: { username, full_name: fullName },
+  });
+  if (metadataError) {
+    await admin.auth.admin.deleteUser(data.user.id);
+    return NextResponse.json({ error: "The administrator account could not be secured. The incomplete account was rolled back." }, { status: 500 });
   }
 
   const { data: profile, error: profileError } = await admin
