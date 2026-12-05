@@ -83,20 +83,55 @@ export async function POST(request: NextRequest) {
     }
     const { data: duplicateEmail } = await auth.admin.from("profiles").select("id").eq("contact_email", email).maybeSingle();
     if (duplicateEmail) return NextResponse.json({ error: "That email is already linked to a portal account." }, { status: 409 });
+
+    // The Auth trigger cannot rely on app_metadata during createUser. Reserve
+    // a one-time token server-side so only this authorized admin request can
+    // provision the selected staff role.
+    const bootstrapToken = randomBytes(32).toString("base64url");
+    const { error: reservationError } = await auth.admin.rpc("reserve_staff_account_bootstrap", {
+      p_email: email, p_token: bootstrapToken, p_role: role,
+    });
+    if (reservationError) {
+      console.error("Staff bootstrap reservation failed", reservationError);
+      return NextResponse.json({ error: "Staff provisioning is not ready on the database. Please contact the system administrator." }, { status: 503 });
+    }
+
     const temporaryPassword = randomBytes(12).toString("base64url") + "aA1!";
-    const { data: created, error } = await auth.admin.auth.admin.createUser({
+    const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
       email, password: temporaryPassword, email_confirm: true,
+      user_metadata: { username, full_name: fullName, staff_bootstrap_token: bootstrapToken },
+    });
+    if (createError || !created.user) {
+      const message = createError?.message || "Supabase Auth did not return a user.";
+      console.error("Staff Auth user creation failed", { code: createError?.code, message });
+      if (createError?.code === "email_exists" || /email.*already.*(registered|exists|used)|user.*already.*exists/i.test(message)) {
+        return NextResponse.json({ error: "This email address is already registered in Supabase Auth. Use a different official email or recover the existing account." }, { status: 409 });
+      }
+      return NextResponse.json({ error: "Staff account creation failed: " + message }, { status: 400 });
+    }
+
+    // Set trusted role metadata only after Auth creation and remove the
+    // one-time handoff token from user-editable metadata.
+    const { error: metadataError } = await auth.admin.auth.admin.updateUserById(created.user.id, {
       app_metadata: { portal_role: role },
       user_metadata: { username, full_name: fullName },
     });
-    if (error || !created.user) return NextResponse.json({ error: "Staff account could not be created. Check that the email is not already used in Supabase Auth." }, { status: 400 });
-    const { error: profileError } = await auth.admin.from("profiles").update({
-      username, full_name: fullName, contact_email: email, phone: phone || null, department_id: departmentId, is_active: true,
-    }).eq("id", created.user.id);
-    if (profileError) {
+    if (metadataError) {
+      console.error("Staff Auth metadata finalization failed", metadataError);
+      await auth.admin.auth.admin.deleteUser(created.user.id);
+      return NextResponse.json({ error: "The staff account could not be secured after creation; the incomplete account was rolled back." }, { status: 500 });
+    }
+
+    const { data: savedProfile, error: profileError } = await auth.admin.from("profiles").update({
+      username, full_name: fullName, contact_email: email, phone: phone || null,
+      department_id: departmentId, is_active: true,
+    }).eq("id", created.user.id).select("id").maybeSingle();
+    if (profileError || !savedProfile) {
+      console.error("Staff profile finalization failed", profileError);
       await auth.admin.auth.admin.deleteUser(created.user.id);
       return NextResponse.json({ error: "The staff profile could not be completed; the incomplete Auth account was rolled back." }, { status: 500 });
     }
+
     await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "staff_account_created", entity_table: "profiles", entity_id: created.user.id, metadata: { username, role } });
     return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, temporaryPassword, message: "Staff account created. Share the temporary password securely and ask the user to change it after signing in." }, { status: 201 });
   } catch {
