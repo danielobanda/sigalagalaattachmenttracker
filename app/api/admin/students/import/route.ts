@@ -73,7 +73,7 @@ async function readRows(file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
   if (extension === "csv") return mapRows(parseCsv(buffer.toString("utf8").replace(/^\uFEFF/, "")));
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
+  await workbook.xlsx.load(buffer as any);
   const sheet = workbook.worksheets[0];
   if (!sheet) throw new Error("The Excel workbook has no worksheet.");
   const matrix: string[][] = [];
