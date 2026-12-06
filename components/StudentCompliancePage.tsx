@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
 
@@ -24,6 +25,7 @@ export function StudentCompliancePage() {
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
   const [file, setFile] = useState<File | null>(null);
   const [workPhoto, setWorkPhoto] = useState<File | null>(null);
+  const [pendingWorkPhotoId, setPendingWorkPhotoId] = useState<string | null>(null);
   const [tasks, setTasks] = useState("");
   const [reflection, setReflection] = useState("");
   const [tools, setTools] = useState("");
@@ -36,6 +38,8 @@ export function StudentCompliancePage() {
   const [assessmentScore, setAssessmentScore] = useState("80");
   const [assessmentType, setAssessmentType] = useState("Interim assessment");
   const [assessmentComment, setAssessmentComment] = useState("");
+  const [qrCodes, setQrCodes] = useState<Record<string, { url: string; image: string; expiresAt: string }>>({});
+  const [qrBusyId, setQrBusyId] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -133,16 +137,17 @@ export function StudentCompliancePage() {
       const path = user.id + "/" + student.id + "/work-evidence-" + crypto.randomUUID() + "-" + safeName;
       const { error: uploadError } = await db.storage.from("attachment-documents").upload(path, workPhoto, { contentType: workPhoto.type, upsert: false });
       if (uploadError) throw uploadError;
-      const { error: rowError } = await db.from("attachment_documents").insert({
+      const { data: photoRow, error: rowError } = await db.from("attachment_documents").insert({
         student_id: student.id, placement_id: placement?.id || null, uploaded_by: user.id,
         bucket_id: "attachment-documents", object_path: path, original_name: workPhoto.name,
         document_type: "Work evidence photo", mime_type: workPhoto.type,
         size_bytes: workPhoto.size, status: "submitted"
-      });
-      if (rowError) {
+      }).select("id").single();
+      if (rowError || !photoRow) {
         await db.storage.from("attachment-documents").remove([path]);
-        throw rowError;
+        throw rowError || new Error("Could not save photo details.");
       }
+      setPendingWorkPhotoId(photoRow.id);
       setWorkPhoto(null);
       setNotice("Work evidence photo uploaded securely and attached to your attachment record.");
       await load();
@@ -157,17 +162,40 @@ export function StudentCompliancePage() {
     setBusy(true);
     try {
       const db: any = createClient();
-      const { error } = await db.from("logbook_entries").insert({
+      const { data: createdEntry, error } = await db.from("logbook_entries").insert({
         student_id: student.id, placement_id: placement?.id || null,
         entry_date: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }),
         tasks: tasks.trim(), skills: [skill], learning_reflection: reflection.trim(),
         tools_used: tools.trim() || null, challenges: challenges.trim() || null, hours_worked: numericHours, status: "submitted"
-      });
-      if (error) throw error;
+      }).select("id").single();
+      if (error || !createdEntry) throw error || new Error("Could not create the logbook entry.");
+      if (pendingWorkPhotoId) {
+        const { error: linkError } = await db.from("attachment_documents")
+          .update({ logbook_entry_id: createdEntry.id }).eq("id", pendingWorkPhotoId);
+        if (linkError) throw linkError;
+        setPendingWorkPhotoId(null);
+      }
       setTasks(""); setReflection(""); setTools(""); setChallenges("");
       setNotice("Structured daily logbook submitted for supervisor review."); await load();
     } catch (e: any) { setNotice("Logbook submission failed: " + e.message); }
     finally { setBusy(false); }
+  }
+
+  async function generateSupervisorQr(entryId: string) {
+    setQrBusyId(entryId); setNotice("");
+    try {
+      const response = await fetch("/api/supervisor-qr/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entryId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not generate the supervisor QR code.");
+      const image = await QRCode.toDataURL(result.url, { width: 240, margin: 2, errorCorrectionLevel: "H" });
+      setQrCodes(current => ({ ...current, [entryId]: { url: result.url, image, expiresAt: result.expiresAt } }));
+      setNotice("Supervisor QR code generated. Show it to your workplace supervisor to scan and review this entry.");
+    } catch (e: any) {
+      setNotice(e.message || "Unable to generate the supervisor QR code.");
+    } finally { setQrBusyId(""); }
   }
 
   async function confirmPlacement() {
@@ -260,6 +288,7 @@ export function StudentCompliancePage() {
           <div className="panelTitle"><div><b>Photo evidence of work completed</b><small>Take a fresh photo using your phone camera, or choose an existing work photo. JPG, PNG or WebP · maximum 8 MB.</small></div></div>
           <label className="complianceField">Take / choose work photo<input type="file" accept="image/*" capture="environment" onChange={e => setWorkPhoto(e.target.files?.[0] || null)}/></label>
           {workPhoto && <p className="complianceHint">{workPhoto.name} · {(workPhoto.size / 1024 / 1024).toFixed(2)} MB</p>}
+          {pendingWorkPhotoId && <p className="complianceNotice">Photo uploaded. Submit your daily logbook below to attach this photo to that exact work entry before generating its supervisor QR code.</p>}
           <button className="primary" disabled={busy || !workPhoto} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
           <h3 className="complianceSubhead">Submitted work photos</h3>
           <div className="complianceList">{documents.filter(d => d.document_type === "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{new Date(d.created_at).toLocaleDateString("en-KE")} · awaiting review</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View photo</button></div>)}{!documents.some(d => d.document_type === "Work evidence photo") && <p className="empty">No work evidence photos uploaded yet.</p>}</div>
@@ -278,7 +307,7 @@ export function StudentCompliancePage() {
         <div className="panelTitle"><div><b>Attendance and assessment summary</b><small>Based on check-ins and assessment records saved in the system.</small></div><button className="primary" onClick={() => window.print()}><Printer size={14}/> Print compliance report</button></div>
         <div className="complianceDetails"><div><small>CHECK-INS</small><b>{checks.length}</b></div><div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div><div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div><div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div></div>
         <h3 className="complianceSubhead">Logbook history</h3>
-        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
+        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
         <h3 className="complianceSubhead">Supervisor assessments</h3>
         <div className="tableScroll"><table><thead><tr><th>Assessment</th><th>Score</th><th>Comments</th><th>Date</th></tr></thead><tbody>{assessments.map(a => <tr key={a.id}><td>{a.assessment_type}</td><td>{a.score ?? "Pending"}</td><td>{a.comments || "—"}</td><td>{a.assessed_at ? new Date(a.assessed_at).toLocaleDateString("en-KE") : "—"}</td></tr>)}</tbody></table>{!assessments.length && <p className="empty">No supervisor assessments are available yet.</p>}</div>
       </section>
