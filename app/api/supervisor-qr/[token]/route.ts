@@ -38,14 +38,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
         : Promise.resolve({ data: null }),
     ]);
 
-    const entryDay = new Date(entry.entry_date + "T12:00:00Z");
-    const from = new Date(entryDay.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const to = new Date(entryDay.getTime() + 48 * 60 * 60 * 1000).toISOString();
     const { data: photos } = await admin.from("attachment_documents")
       .select("id,object_path,original_name,created_at")
       .eq("student_id", entry.student_id)
+      .eq("logbook_entry_id", entry.id)
       .eq("document_type", "Work evidence photo")
-      .gte("created_at", from).lte("created_at", to)
       .order("created_at", { ascending: false }).limit(3);
     const evidence = await Promise.all((photos || []).map(async photo => {
       const { data } = await admin.storage.from("attachment-documents").createSignedUrl(photo.object_path, 300);
