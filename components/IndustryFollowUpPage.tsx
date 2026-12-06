@@ -129,7 +129,7 @@ export function IndustryFollowUpPage() {
           <small>Call recorded {row.called_at ? new Date(row.called_at).toLocaleString("en-KE") : ""} by {row.called_by || "staff"}</small>
         </div> : row.status === "cancelled" ? <p className="empty">This follow-up was cancelled.</p> : <form className="industryFollowupForm" onSubmit={e => void saveFollowup(e,row)}>
           <div className="industryFollowupGrid">
-            {Object.entries(ratingOptions).map(([key, options]) => <label key={key}>{key.replaceAll("_"," ")}<select name={key} defaultValue={row[key] || ""} required={key === "attendance_status" || key === "overall_rating"}><option value="">Select response…</option>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>)}
+            {Object.entries(ratingOptions).map(([key, options]) => <label key={key}>{key.replaceAll("_"," ")}<select name={key} defaultValue={row[key] || ""} ><option value="">Select response…</option>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>)}
             <label>Call outcome<select name="status" defaultValue={row.status}><option value="completed">Supervisor reached / completed</option><option value="unreachable">Supervisor not reached</option></select></label>
             <label>Next follow-up date (if needed)<input type="date" name="next_followup_at" min={new Date().toISOString().slice(0,10)}/></label>
           </div>
