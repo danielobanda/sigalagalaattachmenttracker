@@ -104,7 +104,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       return NextResponse.json({ error: "The institution-verified supervisor contact is unavailable." }, { status: 409 });
     }
     const normalizePhone = (value: string) => {
-      const digits = value.replace(/\\D/g, "");
+      const digits = value.replace(/\D/g, "");
       if (digits.length === 12 && digits.startsWith("254")) return "+" + digits;
       if (digits.length === 10 && digits.startsWith("0")) return "+254" + digits.slice(1);
       if (digits.length === 9 && /^[17]/.test(digits)) return "+254" + digits;
