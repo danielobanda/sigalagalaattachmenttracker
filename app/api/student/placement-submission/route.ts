@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const supervisorPhone = typeof body.supervisorPhone === "string" ? body.supervisorPhone.trim() : "";
     const startDate = typeof body.startDate === "string" ? body.startDate : "";
     const endDate = typeof body.endDate === "string" ? body.endDate : "";
-    const phoneDigits = supervisorPhone.replace(/\\D/g, "");
+    const phoneDigits = supervisorPhone.replace(/\D/g, "");
 
     if (company.length < 2 || company.length > 180 || companyLocation.length < 3 || companyLocation.length > 240) {
       return NextResponse.json({ error: "Enter a valid company name and physical location." }, { status: 400 });
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     if (supervisor.length < 2 || supervisor.length > 120 || phoneDigits.length < 9 || phoneDigits.length > 15 || !/^[+0-9() .-]+$/.test(supervisorPhone)) {
       return NextResponse.json({ error: "Enter the supervisor’s full name and a valid phone number." }, { status: 400 });
     }
-    const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     if (!datePattern.test(startDate) || !datePattern.test(endDate) || endDate < startDate) {
       return NextResponse.json({ error: "Enter valid attachment start and end dates." }, { status: 400 });
     }
