@@ -12,7 +12,7 @@ function adminClient() {
 }
 function hashToken(token: string) { return createHash("sha256").update(token).digest("hex"); }
 function normalizeKenyanPhone(value: string) {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.length === 12 && digits.startsWith("254")) return "+" + digits;
   if (digits.length === 10 && digits.startsWith("0")) return "+254" + digits.slice(1);
   if (digits.length === 9 && /^[17]/.test(digits)) return "+254" + digits;
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const body = await request.json();
     const phone = typeof body.phone === "string" ? normalizeKenyanPhone(body.phone) : "";
     const code = typeof body.code === "string" ? body.code.trim() : "";
-    if (!phone || !/^\\d{6}$/.test(code)) return NextResponse.json({ error: "Enter the registered phone number and six-digit code." }, { status: 400 });
+    if (!phone || !/^\d{6}$/.test(code)) return NextResponse.json({ error: "Enter the registered phone number and six-digit code." }, { status: 400 });
 
     const admin = adminClient();
     const tokenHash = hashToken(token);
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       .select("company_contact_phone,institution_verified_at")
       .eq("placement_id", entry.placement_id).eq("student_id", entry.student_id)
       .not("institution_verified_at", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const digits = confirmation?.company_contact_phone?.replace(/\\D/g, "") || "";
+    const digits = confirmation?.company_contact_phone?.replace(/\D/g, "") || "";
     const registered = digits.startsWith("254") ? "+" + digits : digits.startsWith("0") ? "+254" + digits.slice(1) : digits.length === 9 ? "+254" + digits : "";
     if (!confirmation?.institution_verified_at || phone !== registered)
       return NextResponse.json({ error: "The number does not match the college-verified supervisor contact." }, { status: 403 });
