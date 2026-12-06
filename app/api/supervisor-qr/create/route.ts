@@ -28,9 +28,19 @@ export async function POST(request: NextRequest) {
     const { data: student, error: studentError } = await admin.from("students").select("id").eq("profile_id", auth.user.id).maybeSingle();
     if (studentError || !student) return NextResponse.json({ error: "The signed-in account is not linked to a student record." }, { status: 403 });
 
-    const { data: entry, error: entryError } = await admin.from("logbook_entries").select("id,status").eq("id", body.entryId).eq("student_id", student.id).maybeSingle();
+    const { data: entry, error: entryError } = await admin.from("logbook_entries").select("id,status,placement_id").eq("id", body.entryId).eq("student_id", student.id).maybeSingle();
     if (entryError || !entry) return NextResponse.json({ error: "That logbook entry could not be found in your records." }, { status: 404 });
     if (!["submitted", "pending"].includes(String(entry.status).toLowerCase())) return NextResponse.json({ error: "Only a submitted, unreviewed logbook entry can receive a QR code." }, { status: 409 });
+
+    if (!entry.placement_id) return NextResponse.json({ error: "Your logbook entry is not linked to an attachment placement." }, { status: 409 });
+    const { data: confirmation } = await admin.from("student_placement_confirmations")
+      .select("id,company_contact_name,company_contact_phone,institution_verified_at")
+      .eq("placement_id", entry.placement_id).eq("student_id", student.id)
+      .not("institution_verified_at", "is", null)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
+      return NextResponse.json({ error: "Your workplace supervisor contact must be confirmed by the HOD or Attachment Office before generating a QR code." }, { status: 409 });
+    }
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
