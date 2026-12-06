@@ -82,36 +82,36 @@ export function PlacementVerificationPage() {
   const verified = rows.filter(row => row.status === "active");
 
   return (
-    <div className="pageContent">
-      <div className="pageHeading">
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:18}}> 
         <div><h1>Placement Verification</h1><p>Review placements sourced and submitted by students before approving workplace attachment.</p></div>
-        <button className="secondary" onClick={() => void load()} disabled={loading}>Refresh</button>
+        <button className="primary" onClick={() => void load()} disabled={loading}>Refresh</button>
       </div>
-      <div className="statsGrid">
-        <div className="statCard"><span>Awaiting review</span><strong>{rows.filter(r => r.status === "pending").length}</strong></div>
-        <div className="statCard"><span>Returned for correction</span><strong>{rows.filter(r => r.status === "rejected").length}</strong></div>
-        <div className="statCard"><span>Verified placements</span><strong>{verified.length}</strong></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:18}}> 
+        <div className="panel"><small>Awaiting review</small><h2>{rows.filter(r => r.status === "pending").length}</h2></div>
+        <div className="panel"><small>Returned for correction</small><h2>{rows.filter(r => r.status === "rejected").length}</h2></div>
+        <div className="panel"><small>Verified placements</small><h2>{verified.length}</h2></div>
       </div>
-      {notice && <div className="notice" role="status">{notice}</div>}
+      {notice && <div className="panel" role="status" style={{marginBottom:12}}>{notice}</div>}
       {loading ? <section className="panel">Loading placement submissions…</section> : pending.length === 0 ? (
         <section className="panel"><h3>No placements awaiting review</h3><p>New student submissions will appear here.</p></section>
       ) : pending.map(row => (
         <section className="panel" key={row.id}>
-          <div className="panelHeader"><div><h3>{row.students?.full_name || "Student record"}</h3><p>{row.students?.admission_number || "No admission number"} · {row.students?.course || "Course not recorded"}</p></div><span className={row.status === "rejected" ? "statusBadge warning" : "statusBadge"}>{row.status === "rejected" ? "Returned for correction" : "Pending verification"}</span></div>
-          <div className="detailGrid">
-            <div><small>Attachment company</small><b>{row.organizations?.name || "Not provided"}</b></div>
-            <div><small>Company location</small><b>{row.organizations?.physical_address || "Not provided"}</b></div>
-            <div><small>Workplace supervisor</small><b>{row.contact?.company_contact_name || "Not provided"}</b></div>
-            <div><small>Supervisor phone</small><b>{row.contact?.company_contact_phone || "Not provided"}</b></div>
-            <div><small>Attachment period</small><b>{row.start_date || "—"} to {row.end_date || "—"}</b></div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}><div><h3>{row.students?.full_name || "Student record"}</h3><p>{row.students?.admission_number || "No admission number"} · {row.students?.course || "Course not recorded"}</p></div><span className="pill">{row.status === "rejected" ? "Returned for correction" : "Pending verification"}</span></div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,margin:"16px 0"}}>
+            <div><small>Attachment company</small><p><b>{row.organizations?.name || "Not provided"}</b></p></div>
+            <div><small>Company location</small><p><b>{row.organizations?.physical_address || "Not provided"}</b></p></div>
+            <div><small>Workplace supervisor</small><p><b>{row.contact?.company_contact_name || "Not provided"}</b></p></div>
+            <div><small>Supervisor phone</small><p><b>{row.contact?.company_contact_phone || "Not provided"}</b></p></div>
+            <div><small>Attachment period</small><p><b>{row.start_date || "—"} to {row.end_date || "—"}</b></p></div>
           </div>
           {row.contact?.verification_comment && <p className="reviewNote">Previous note: {row.contact.verification_comment}</p>}
-          <label className="reviewComment">Verification note / correction reason<textarea value={comments[row.id] || ""} onChange={e => setComments(old => ({ ...old, [row.id]: e.target.value }))} placeholder="Record how the company and supervisor were contacted, or explain what the student must correct." rows={3}/></label>
+          <label style={{display:"block",marginTop:12}}>Verification note / correction reason<textarea value={comments[row.id] || ""} onChange={e => setComments(old => ({ ...old, [row.id]: e.target.value }))} placeholder="Record how the company and supervisor were contacted, or explain what the student must correct." rows={3}/></label>
           <div className="profileActions">
             <button className="primary" disabled={busy === row.id || !row.contact?.company_contact_name || !row.contact?.company_contact_phone} onClick={() => void decide(row, "approve")}>{busy === row.id ? "Saving…" : "Verify and approve"}</button>
-            <button className="secondary" disabled={busy === row.id} onClick={() => void decide(row, "reject")}>Return for correction</button>
+            <button className="primary" disabled={busy === row.id} onClick={() => void decide(row, "reject")}>Return for correction</button>
           </div>
-          <p className="helpText">Before approval, independently contact the employer using reliable contact information. A phone number entered by the student is not proof of the supervisor’s identity.</p>
+          <p style={{fontSize:13,opacity:.8,marginTop:12}}>Before approval, independently contact the employer using reliable contact information. A phone number entered by the student is not proof of the supervisor’s identity.</p>
         </section>
       ))}
     </div>
