@@ -1,2 +1,2 @@
-import {StudentCompliancePage} from "@/components/StudentCompliancePage";
-export default function Page(){return <StudentCompliancePage/>;}
+import {PortalApp} from "@/components/TrackerApp";
+export default function Page(){return <PortalApp/>;}
