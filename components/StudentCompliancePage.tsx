@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowLeft, ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
+import { ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
 
 type Row = Record<string, any>;
 const DOCUMENT_TYPES = ["Introduction letter", "Placement letter", "Acceptance letter", "Logbook", "Assessment form", "Other supporting document"];
