@@ -1,0 +1,238 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { ArrowLeft, ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
+
+type Row = Record<string, any>;
+const DOCUMENT_TYPES = ["Introduction letter", "Placement letter", "Acceptance letter", "Logbook", "Assessment form", "Other supporting document"];
+const SKILLS = ["ICT Support", "Networking", "Web Development", "Hardware Maintenance", "Electrical Installation", "Business Operations", "Customer Service", "Communication"];
+
+export function StudentCompliancePage() {
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [user, setUser] = useState<Row | null>(null);
+  const [student, setStudent] = useState<Row | null>(null);
+  const [placement, setPlacement] = useState<Row | null>(null);
+  const [documents, setDocuments] = useState<Row[]>([]);
+  const [confirmations, setConfirmations] = useState<Row[]>([]);
+  const [assessments, setAssessments] = useState<Row[]>([]);
+  const [logs, setLogs] = useState<Row[]>([]);
+  const [checks, setChecks] = useState<Row[]>([]);
+  const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
+  const [file, setFile] = useState<File | null>(null);
+  const [tasks, setTasks] = useState("");
+  const [reflection, setReflection] = useState("");
+  const [tools, setTools] = useState("");
+  const [challenges, setChallenges] = useState("");
+  const [hours, setHours] = useState("8");
+  const [skill, setSkill] = useState(SKILLS[0]);
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [assessmentScore, setAssessmentScore] = useState("80");
+  const [assessmentType, setAssessmentType] = useState("Interim assessment");
+  const [assessmentComment, setAssessmentComment] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const db: any = createClient();
+      const { data: auth, error: authError } = await db.auth.getUser();
+      if (authError || !auth.user) throw new Error("Please sign in to view attachment compliance.");
+      const { data: profile, error: profileError } = await db.from("profiles").select("*").eq("id", auth.user.id).single();
+      if (profileError || !profile?.is_active) throw new Error("Your active portal profile could not be verified.");
+      setUser(profile);
+      if (profile.role === "student") {
+        const { data: st, error: stError } = await db.from("students").select("*").eq("profile_id", auth.user.id).single();
+        if (stError || !st) throw new Error("Your student register record is not linked to this login. Contact the Registrar.");
+        setStudent(st);
+        const [pl, docs, conf, logsRes, checksRes] = await Promise.all([
+          db.from("placements").select("*, organizations(name, physical_address, contact_person, contact_email, contact_phone)").eq("student_id", st.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          db.from("attachment_documents").select("*").eq("student_id", st.id).order("created_at", { ascending: false }),
+          db.from("student_placement_confirmations").select("*").eq("student_id", st.id).order("created_at", { ascending: false }),
+          db.from("logbook_entries").select("*").eq("student_id", st.id).order("entry_date", { ascending: false }).limit(100),
+          db.from("attendance_checkins").select("*").eq("student_id", st.id).order("checked_in_at", { ascending: false }).limit(500)
+        ]);
+        if (pl.error) throw pl.error;
+        const activePlacement = pl.data || null;
+        setPlacement(activePlacement);
+        setDocuments(docs.data || []);
+        setConfirmations(conf.data || []);
+        setLogs(logsRes.data || []);
+        setChecks(checksRes.data || []);
+        if (activePlacement) {
+          const { data: scores } = await db.from("assessments").select("*").eq("placement_id", activePlacement.id).order("created_at", { ascending: false });
+          setAssessments(scores || []);
+        }
+      } else {
+        setStudent(null);
+        setPlacement(null);
+        const { data: plRows } = await db.from("placements").select("id, student_id, students(full_name, admission_number), organizations(name)").order("created_at", { ascending: false }).limit(100);
+        const { data: scores } = await db.from("assessments").select("*").order("created_at", { ascending: false }).limit(100);
+        setAssessments(scores || []);
+        setDocuments([]);
+        setConfirmations([]);
+        setLogs([]);
+        setChecks([]);
+        setPlacement(plRows?.[0] || null);
+      }
+    } catch (e: any) {
+      setNotice(e.message || "Unable to load attachment compliance records.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function uploadDocument() {
+    if (!file || !student || !user) { setNotice("Choose a document before uploading."); return; }
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) { setNotice("Documents must be smaller than 10 MB."); return; }
+    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { setNotice("Upload a PDF, JPG, PNG or WebP file."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const db: any = createClient();
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = user.id + "/" + student.id + "/" + crypto.randomUUID() + "-" + safeName;
+      const { error: uploadError } = await db.storage.from("attachment-documents").upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: rowError } = await db.from("attachment_documents").insert({
+        student_id: student.id, placement_id: placement?.id || null, uploaded_by: user.id,
+        bucket_id: "attachment-documents", object_path: path, original_name: file.name,
+        mime_type: file.type, size_bytes: file.size, status: "submitted"
+      });
+      if (rowError) {
+        await db.storage.from("attachment-documents").remove([path]);
+        throw rowError;
+      }
+      setFile(null); setNotice("Document uploaded securely for attachment review."); await load();
+    } catch (e: any) { setNotice("Upload failed: " + (e.message || "Please try again.")); }
+    finally { setBusy(false); }
+  }
+
+  async function submitLogbook() {
+    if (!student || !tasks.trim() || !reflection.trim()) { setNotice("Complete the work performed and learning reflection fields."); return; }
+    const numericHours = Number(hours);
+    if (!Number.isFinite(numericHours) || numericHours <= 0 || numericHours > 24) { setNotice("Enter hours between 0 and 24."); return; }
+    setBusy(true);
+    try {
+      const db: any = createClient();
+      const { error } = await db.from("logbook_entries").insert({
+        student_id: student.id, placement_id: placement?.id || null,
+        entry_date: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }),
+        tasks: tasks.trim(), skills: [skill], learning_reflection: reflection.trim(),
+        tools_used: tools.trim() || null, challenges: challenges.trim() || null, hours_worked: numericHours, status: "submitted"
+      });
+      if (error) throw error;
+      setTasks(""); setReflection(""); setTools(""); setChallenges("");
+      setNotice("Structured daily logbook submitted for supervisor review."); await load();
+    } catch (e: any) { setNotice("Logbook submission failed: " + e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmPlacement() {
+    if (!student || !placement) { setNotice("A placement record must be created by the Registrar first."); return; }
+    setBusy(true);
+    try {
+      const db: any = createClient();
+      const { error } = await db.from("student_placement_confirmations").insert({
+        student_id: student.id, placement_id: placement.id,
+        company_contact_name: contactName.trim() || null,
+        company_contact_email: contactEmail.trim() || null,
+        company_contact_phone: contactPhone.trim() || null
+      });
+      if (error) throw error;
+      setNotice("Your placement confirmation has been submitted to the institution."); await load();
+    } catch (e: any) { setNotice("Placement confirmation failed: " + e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function submitAssessment() {
+    if (!user || !placement || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
+    const score = Number(assessmentScore);
+    if (!Number.isFinite(score) || score < 0 || score > 100) { setNotice("Assessment score must be between 0 and 100."); return; }
+    setBusy(true);
+    try {
+      const db: any = createClient();
+      const { error } = await db.from("assessments").insert({
+        placement_id: placement.id, assessor_id: user.id, assessment_type: assessmentType,
+        score, comments: assessmentComment.trim() || null, assessed_at: new Date().toISOString()
+      });
+      if (error) throw error;
+      setAssessmentComment(""); setNotice("Supervisor assessment recorded."); await load();
+    } catch (e: any) { setNotice("Assessment could not be saved: " + e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function openDocument(doc: Row) {
+    const db: any = createClient();
+    const { data, error } = await db.storage.from("attachment-documents").createSignedUrl(doc.object_path, 60);
+    if (error || !data?.signedUrl) { setNotice("Could not open this document. Check your access."); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  }
+
+  if (loading) return <div className="loading">Loading attachment compliance records…</div>;
+  const isStudent = user?.role === "student";
+  const confirmed = confirmations.some(c => c.placement_id === placement?.id);
+  const attendedDays = new Set(checks.map(c => new Date(c.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }))).size;
+  return <main className="page compliancePage">
+    <div className="crumb"><Link href="/dashboard">Dashboard</Link> <span>/</span> Attachment Compliance</div>
+    <div className="pageHeading"><div><h1>Student Attachment Compliance</h1><p>Placement evidence, daily learning, attendance and supervisor assessment records.</p></div><button className="smallAction" onClick={() => void load()}><RefreshCw size={14}/> Refresh</button></div>
+    {notice && <div className="complianceNotice" role="status">{notice}</div>}
+    {isStudent && student && <>
+      <div className="statGrid">
+        <div className="metric"><span>Placement status</span><div><b>{placement?.status || "Not placed"}</b><i><MapPin/></i></div></div>
+        <div className="metric"><span>Attendance days</span><div><b>{attendedDays}</b><i><ClipboardCheck/></i></div></div>
+        <div className="metric"><span>Documents submitted</span><div><b>{documents.length}</b><i><FileUp/></i></div></div>
+        <div className="metric"><span>Approved logbooks</span><div><b>{logs.filter(l => l.status === "approved").length}</b><i><ShieldCheck/></i></div></div>
+      </div>
+      <section className="panel">
+        <div className="panelTitle"><div><b>Placement verification</b><small>Confirm your registered workplace and provide a company contact for institutional follow-up.</small></div></div>
+        {placement ? <><div className="complianceDetails"><div><small>WORKPLACE</small><b>{placement.organizations?.name || "Not recorded"}</b></div><div><small>LOCATION</small><b>{placement.organizations?.physical_address || "Not recorded"}</b></div><div><small>ATTACHMENT PERIOD</small><b>{placement.start_date || "Start pending"} – {placement.end_date || "End pending"}</b></div><div><small>VERIFICATION</small><b>{confirmations.find(c => c.placement_id === placement.id)?.institution_verified_at ? "Verified by institution" : confirmed ? "Submitted for verification" : "Awaiting student confirmation"}</b></div></div>
+          {!confirmed && <div className="complianceForm"><label>Company contact name<input value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Workplace supervisor"/></label><label>Contact email<input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="supervisor@company.co.ke"/></label><label>Contact phone<input value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+254…"/></label><button className="primary" disabled={busy} onClick={() => void confirmPlacement()}>Confirm placement details</button></div>}
+        </> : <p className="empty">No workplace placement is linked to your student record yet. Contact the Attachment Office.</p>}
+      </section>
+      <div className="twoCol">
+        <section className="panel">
+          <div className="panelTitle"><div><b>Upload attachment documents</b><small>PDF or image · maximum 10 MB per file · stored privately</small></div></div>
+          <label className="complianceField">Document type<select value={docType} onChange={e => setDocType(e.target.value)}>{DOCUMENT_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+          <label className="complianceField">Choose file<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)}/></label>
+          {file && <p className="complianceHint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>}
+          <button className="primary" disabled={busy || !file} onClick={() => void uploadDocument()}><UploadCloud size={15}/> Upload document</button>
+          <div className="complianceList">{documents.map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{d.mime_type} · {new Date(d.created_at).toLocaleDateString("en-KE")}</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View</button></div>)}{!documents.length && <p className="empty">No supporting documents uploaded yet.</p>}</div>
+        </section>
+        <section className="panel">
+          <div className="panelTitle"><div><b>Daily structured logbook</b><small>Record work performed, learning outcomes, tools and time spent.</small></div></div>
+          <label className="complianceField">Work performed<textarea value={tasks} onChange={e => setTasks(e.target.value)} rows={3} placeholder="Describe the tasks completed today…"/></label>
+          <label className="complianceField">Learning reflection<textarea value={reflection} onChange={e => setReflection(e.target.value)} rows={3} placeholder="What knowledge or skill did you gain?"/></label>
+          <label className="complianceField">Tools / resources used<input value={tools} onChange={e => setTools(e.target.value)} placeholder="Software, tools, equipment…"/></label>
+          <label className="complianceField">Challenges encountered<input value={challenges} onChange={e => setChallenges(e.target.value)} placeholder="Describe any challenge (optional)"/></label>
+          <div className="complianceForm"><label>Skill area<select value={skill} onChange={e => setSkill(e.target.value)}>{SKILLS.map(s => <option key={s}>{s}</option>)}</select></label><label>Hours worked<input type="number" min="0.5" max="24" step="0.5" value={hours} onChange={e => setHours(e.target.value)}/></label></div>
+          <button className="primary" disabled={busy} onClick={() => void submitLogbook()}>Submit daily logbook</button>
+        </section>
+      </div>
+      <section className="panel">
+        <div className="panelTitle"><div><b>Attendance and assessment summary</b><small>Based on check-ins and assessment records saved in the system.</small></div><button className="primary" onClick={() => window.print()}><Printer size={14}/> Print compliance report</button></div>
+        <div className="complianceDetails"><div><small>CHECK-INS</small><b>{checks.length}</b></div><div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div><div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div><div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div></div>
+        <h3 className="complianceSubhead">Logbook history</h3>
+        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
+        <h3 className="complianceSubhead">Supervisor assessments</h3>
+        <div className="tableScroll"><table><thead><tr><th>Assessment</th><th>Score</th><th>Comments</th><th>Date</th></tr></thead><tbody>{assessments.map(a => <tr key={a.id}><td>{a.assessment_type}</td><td>{a.score ?? "Pending"}</td><td>{a.comments || "—"}</td><td>{a.assessed_at ? new Date(a.assessed_at).toLocaleDateString("en-KE") : "—"}</td></tr>)}</tbody></table>{!assessments.length && <p className="empty">No supervisor assessments are available yet.</p>}</div>
+      </section>
+    </>}
+    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Supervisor assessment entry</b><small>Record a formal assessment for a placement assigned to your account.</small></div></div>
+      {placement ? <><div className="complianceDetails"><div><small>STUDENT</small><b>{placement.students?.full_name || "Assigned student"}</b></div><div><small>WORKPLACE</small><b>{placement.organizations?.name || "—"}</b></div></div>
+        <div className="complianceForm"><label>Assessment type<select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}><option>Interim assessment</option><option>Final assessment</option><option>Workplace performance</option><option>Professional conduct</option></select></label><label>Score (0–100)<input type="number" min="0" max="100" value={assessmentScore} onChange={e => setAssessmentScore(e.target.value)}/></label></div>
+        <label className="complianceField">Assessment comments<textarea rows={3} value={assessmentComment} onChange={e => setAssessmentComment(e.target.value)} placeholder="Provide evidence-based feedback…"/></label>
+        <button className="primary" disabled={busy} onClick={() => void submitAssessment()}>Save supervisor assessment</button>
+      </> : <p className="empty">No placement record is available to assess.</p>}
+      <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
+    </section>}
+    <p className="complianceHint"><Link href="/dashboard"><ArrowLeft size={13}/> Back to portal dashboard</Link></p>
+    <footer className="portalFooter">© 2026 Obanda Global Tech Solutions. All rights reserved.</footer>
+  </main>;
+}
