@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
 
@@ -36,6 +37,8 @@ export function StudentCompliancePage() {
   const [assessmentScore, setAssessmentScore] = useState("80");
   const [assessmentType, setAssessmentType] = useState("Interim assessment");
   const [assessmentComment, setAssessmentComment] = useState("");
+  const [qrCodes, setQrCodes] = useState<Record<string, { url: string; image: string; expiresAt: string }>>({});
+  const [qrBusyId, setQrBusyId] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -170,6 +173,23 @@ export function StudentCompliancePage() {
     finally { setBusy(false); }
   }
 
+  async function generateSupervisorQr(entryId: string) {
+    setQrBusyId(entryId); setNotice("");
+    try {
+      const response = await fetch("/api/supervisor-qr/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entryId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not generate the supervisor QR code.");
+      const image = await QRCode.toDataURL(result.url, { width: 240, margin: 2, errorCorrectionLevel: "H" });
+      setQrCodes(current => ({ ...current, [entryId]: { url: result.url, image, expiresAt: result.expiresAt } }));
+      setNotice("Supervisor QR code generated. Show it to your workplace supervisor to scan and review this entry.");
+    } catch (e: any) {
+      setNotice(e.message || "Unable to generate the supervisor QR code.");
+    } finally { setQrBusyId(""); }
+  }
+
   async function confirmPlacement() {
     if (!student || !placement) { setNotice("A placement record must be created by the Registrar first."); return; }
     setBusy(true);
@@ -278,7 +298,7 @@ export function StudentCompliancePage() {
         <div className="panelTitle"><div><b>Attendance and assessment summary</b><small>Based on check-ins and assessment records saved in the system.</small></div><button className="primary" onClick={() => window.print()}><Printer size={14}/> Print compliance report</button></div>
         <div className="complianceDetails"><div><small>CHECK-INS</small><b>{checks.length}</b></div><div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div><div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div><div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div></div>
         <h3 className="complianceSubhead">Logbook history</h3>
-        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
+        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
         <h3 className="complianceSubhead">Supervisor assessments</h3>
         <div className="tableScroll"><table><thead><tr><th>Assessment</th><th>Score</th><th>Comments</th><th>Date</th></tr></thead><tbody>{assessments.map(a => <tr key={a.id}><td>{a.assessment_type}</td><td>{a.score ?? "Pending"}</td><td>{a.comments || "—"}</td><td>{a.assessed_at ? new Date(a.assessed_at).toLocaleDateString("en-KE") : "—"}</td></tr>)}</tbody></table>{!assessments.length && <p className="empty">No supervisor assessments are available yet.</p>}</div>
       </section>
