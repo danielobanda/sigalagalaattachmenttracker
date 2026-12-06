@@ -68,7 +68,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
       workplace: (placement as any)?.organizations?.name || "Workplace not recorded",
       workplaceAddress: (placement as any)?.organizations?.physical_address || "",
       evidence: evidence.filter(Boolean),
-      expiresAt: verification.expires_at,\n      supervisor: { name: confirmation.company_contact_name, phoneMasked: confirmation.company_contact_phone.length >= 7 ? confirmation.company_contact_phone.slice(0, 4) + "••••" + confirmation.company_contact_phone.slice(-3) : "registered phone" },
+      expiresAt: verification.expires_at,
+      supervisor: { name: confirmation.company_contact_name, phoneMasked: confirmation.company_contact_phone.length >= 7 ? confirmation.company_contact_phone.slice(0, 4) + "••••" + confirmation.company_contact_phone.slice(-3) : "registered phone" },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Unable to load this work verification." }, { status: 500 });
