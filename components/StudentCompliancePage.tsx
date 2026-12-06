@@ -22,6 +22,7 @@ export function StudentCompliancePage() {
   const [checks, setChecks] = useState<Row[]>([]);
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
   const [file, setFile] = useState<File | null>(null);
+  const [workPhoto, setWorkPhoto] = useState<File | null>(null);
   const [tasks, setTasks] = useState("");
   const [reflection, setReflection] = useState("");
   const [tools, setTools] = useState("");
@@ -111,6 +112,38 @@ export function StudentCompliancePage() {
       }
       setFile(null); setNotice("Document uploaded securely for attachment review."); await load();
     } catch (e: any) { setNotice("Upload failed: " + (e.message || "Please try again.")); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadWorkPhoto() {
+    if (!workPhoto || !student || !user) { setNotice("Take or choose a photo of the work you completed."); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(workPhoto.type)) {
+      setNotice("Work evidence must be a JPG, PNG or WebP image."); return;
+    }
+    if (workPhoto.size <= 0 || workPhoto.size > 8 * 1024 * 1024) {
+      setNotice("The photo must be smaller than 8 MB. Reduce its size and try again."); return;
+    }
+    setBusy(true); setNotice("");
+    try {
+      const db: any = createClient();
+      const safeName = workPhoto.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = user.id + "/" + student.id + "/work-evidence-" + crypto.randomUUID() + "-" + safeName;
+      const { error: uploadError } = await db.storage.from("attachment-documents").upload(path, workPhoto, { contentType: workPhoto.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: rowError } = await db.from("attachment_documents").insert({
+        student_id: student.id, placement_id: placement?.id || null, uploaded_by: user.id,
+        bucket_id: "attachment-documents", object_path: path, original_name: workPhoto.name,
+        document_type: "Work evidence photo", mime_type: workPhoto.type,
+        size_bytes: workPhoto.size, status: "submitted"
+      });
+      if (rowError) {
+        await db.storage.from("attachment-documents").remove([path]);
+        throw rowError;
+      }
+      setWorkPhoto(null);
+      setNotice("Work evidence photo uploaded securely and attached to your attachment record.");
+      await load();
+    } catch (e: any) { setNotice("Photo upload failed: " + (e.message || "Please try again.")); }
     finally { setBusy(false); }
   }
 
@@ -218,7 +251,15 @@ export function StudentCompliancePage() {
           <label className="complianceField">Choose file<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)}/></label>
           {file && <p className="complianceHint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>}
           <button className="primary" disabled={busy || !file} onClick={() => void uploadDocument()}><UploadCloud size={15}/> Upload document</button>
-          <div className="complianceList">{documents.map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{d.mime_type} · {new Date(d.created_at).toLocaleDateString("en-KE")}</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View</button></div>)}{!documents.length && <p className="empty">No supporting documents uploaded yet.</p>}</div>
+          <div className="complianceList">{documents.filter(d => d.document_type !== "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{d.document_type || "Supporting document"} · {new Date(d.created_at).toLocaleDateString("en-KE")}</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View</button></div>)}{!documents.some(d => d.document_type !== "Work evidence photo") && <p className="empty">No supporting documents uploaded yet.</p>}</div>
+        </section>
+        <section className="panel">
+          <div className="panelTitle"><div><b>Photo evidence of work completed</b><small>Take a fresh photo using your phone camera, or choose an existing work photo. JPG, PNG or WebP · maximum 8 MB.</small></div></div>
+          <label className="complianceField">Take / choose work photo<input type="file" accept="image/*" capture="environment" onChange={e => setWorkPhoto(e.target.files?.[0] || null)}/></label>
+          {workPhoto && <p className="complianceHint">{workPhoto.name} · {(workPhoto.size / 1024 / 1024).toFixed(2)} MB</p>}
+          <button className="primary" disabled={busy || !workPhoto} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
+          <h3 className="complianceSubhead">Submitted work photos</h3>
+          <div className="complianceList">{documents.filter(d => d.document_type === "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{new Date(d.created_at).toLocaleDateString("en-KE")} · awaiting review</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View photo</button></div>)}{!documents.some(d => d.document_type === "Work evidence photo") && <p className="empty">No work evidence photos uploaded yet.</p>}</div>
         </section>
         <section className="panel">
           <div className="panelTitle"><div><b>Daily structured logbook</b><small>Record work performed, learning outcomes, tools and time spent.</small></div></div>
