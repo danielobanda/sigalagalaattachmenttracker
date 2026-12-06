@@ -102,7 +102,7 @@ export function StudentCompliancePage() {
       if (uploadError) throw uploadError;
       const { error: rowError } = await db.from("attachment_documents").insert({
         student_id: student.id, placement_id: placement?.id || null, uploaded_by: user.id,
-        bucket_id: "attachment-documents", object_path: path, original_name: file.name,
+        bucket_id: "attachment-documents", object_path: path, original_name: file.name, document_type: docType,
         mime_type: file.type, size_bytes: file.size, status: "submitted"
       });
       if (rowError) {
