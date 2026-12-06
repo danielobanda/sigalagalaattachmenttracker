@@ -200,6 +200,7 @@ export function StudentCompliancePage() {
 
   async function confirmPlacement() {
     if (!student || !placement) { setNotice("A placement record must be created by the Registrar first."); return; }
+    if (contactName.trim().length < 2 || contactPhone.trim().length < 9) { setNotice("Enter the workplace supervisor full name and a valid mobile number. These details will be checked by the college."); return; }
     setBusy(true);
     try {
       const db: any = createClient();
@@ -207,7 +208,7 @@ export function StudentCompliancePage() {
         student_id: student.id, placement_id: placement.id,
         company_contact_name: contactName.trim() || null,
         company_contact_email: contactEmail.trim() || null,
-        company_contact_phone: contactPhone.trim() || null
+        company_contact_phone: contactPhone.trim()
       });
       if (error) throw error;
       setNotice("Your placement confirmation has been submitted to the institution."); await load();
@@ -216,7 +217,7 @@ export function StudentCompliancePage() {
   }
 
   async function verifyPlacement(c: Row) {
-    if (!user || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
+    if (!user || !["admin", "hod"].includes(user.role)) return;
     setBusy(true);
     try {
       const db: any = createClient();
@@ -272,7 +273,7 @@ export function StudentCompliancePage() {
       <section className="panel">
         <div className="panelTitle"><div><b>Placement verification</b><small>Confirm your registered workplace and provide a company contact for institutional follow-up.</small></div></div>
         {placement ? <><div className="complianceDetails"><div><small>WORKPLACE</small><b>{placement.organizations?.name || "Not recorded"}</b></div><div><small>LOCATION</small><b>{placement.organizations?.physical_address || "Not recorded"}</b></div><div><small>ATTACHMENT PERIOD</small><b>{placement.start_date || "Start pending"} – {placement.end_date || "End pending"}</b></div><div><small>VERIFICATION</small><b>{confirmations.find(c => c.placement_id === placement.id)?.institution_verified_at ? "Verified by institution" : confirmed ? "Submitted for verification" : "Awaiting student confirmation"}</b></div></div>
-          {!confirmed && <div className="complianceForm"><label>Company contact name<input value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Workplace supervisor"/></label><label>Contact email<input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="supervisor@company.co.ke"/></label><label>Contact phone<input value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+254…"/></label><button className="primary" disabled={busy} onClick={() => void confirmPlacement()}>Confirm placement details</button></div>}
+          {!confirmed && <div className="complianceForm"><label>Workplace supervisor full name<input required value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Workplace supervisor"/></label><label>Contact email<input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="supervisor@company.co.ke"/></label><label>Supervisor mobile number<input required value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+254…"/></label><button className="primary" disabled={busy || contactName.trim().length < 2 || contactPhone.trim().length < 9} onClick={() => void confirmPlacement()}>Submit supervisor details for college verification</button></div>}
         </> : <p className="empty">No workplace placement is linked to your student record yet. Contact the Attachment Office.</p>}
       </section>
       <div className="twoCol">
@@ -331,6 +332,6 @@ export function StudentCompliancePage() {
       </> : <p className="empty">No placement record is available to assess.</p>}
       <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
     </section>}
-    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Placement confirmations awaiting review</b><small>Check the student's workplace contact details before verifying the placement.</small></div></div>{confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_email || c.company_contact_phone || "No contact details"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small></div>{!c.institution_verified_at && <button className="smallAction success" disabled={busy} onClick={() => void verifyPlacement(c)}>Verify placement</button>}</div>)}{!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}</section>}
+    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Placement confirmations awaiting review</b><small>Confirm the company and supervisor details independently before authorising QR-based work approvals and SMS verification.</small></div></div>{confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small></div>{!c.institution_verified_at && <button className="smallAction success" disabled={busy} onClick={() => void verifyPlacement(c)}>Verify placement</button>}</div>)}{!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}</section>}
   </section>;
 }
