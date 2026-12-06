@@ -1,19 +1,20 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { CalendarClock, PhoneCall, RefreshCw, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Followup = Record<string, any>;
 
-const ratingOptions = {
+const ratingOptions: Record<string, [string, string][]> = {
   attendance_status: [["regular","Regular attendance"],["irregular","Irregular attendance"],["rarely","Rarely attends"],["unknown","Not established"]],
   punctuality: [["punctual","Punctual"],["sometimes_late","Sometimes late"],["often_late","Often late"],["unknown","Not established"]],
   task_performance: [["excellent","Excellent"],["good","Good"],["fair","Fair"],["poor","Poor"],["unknown","Not established"]],
   skills_progress: [["excellent","Excellent"],["good","Good"],["fair","Fair"],["needs_support","Needs support"],["unknown","Not established"]],
   conduct: [["excellent","Excellent"],["good","Good"],["fair","Fair"],["poor","Poor"],["unknown","Not established"]],
   overall_rating: [["excellent","Excellent"],["good","Good"],["fair","Fair"],["poor","Poor"],["needs_attention","Needs attention"]],
-} as const;
+};
 
 export function IndustryFollowUpPage() {
   const [rows, setRows] = useState<Followup[]>([]);
@@ -60,7 +61,7 @@ export function IndustryFollowUpPage() {
       conduct: form.get("conduct") || null,
       overall_rating: form.get("overall_rating") || null,
       feedback: String(form.get("feedback") || "").trim() || null,
-      next_followup_at: nextDate || null,
+      next_followup_at: status === "unreachable" ? (nextDate || null) : null,
     };
     if (status === "completed" && (!payload.attendance_status || !payload.overall_rating)) {
       setNotice("For a completed call, record at least attendance and overall performance."); return;
@@ -93,8 +94,9 @@ export function IndustryFollowUpPage() {
     finally { setBusyId(""); }
   }
 
-  const visible = rows.filter(r => filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= new Date().toISOString().slice(0,10) : r.status === filter));
-  const due = rows.filter(r => r.status === "scheduled" && r.scheduled_for <= new Date().toISOString().slice(0,10)).length;
+  const visible = rows.filter(r => filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= today : r.status === filter));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const due = rows.filter(r => r.status === "scheduled" && r.scheduled_for <= today).length;
   const completed = rows.filter(r => r.status === "completed").length;
   const unreachable = rows.filter(r => r.status === "unreachable").length;
 
@@ -131,7 +133,7 @@ export function IndustryFollowUpPage() {
           <div className="industryFollowupGrid">
             {Object.entries(ratingOptions).map(([key, options]) => <label key={key}>{key.replaceAll("_"," ")}<select name={key} defaultValue={row[key] || ""} ><option value="">Select response…</option>{options.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>)}
             <label>Call outcome<select name="status" defaultValue={row.status}><option value="completed">Supervisor reached / completed</option><option value="unreachable">Supervisor not reached</option></select></label>
-            <label>Next follow-up date (if needed)<input type="date" name="next_followup_at" min={new Date().toISOString().slice(0,10)}/></label>
+            <label>Next follow-up date (if needed)<input type="date" name="next_followup_at" min={today}/></label>
           </div>
           <label className="industryFollowupFeedback">Supervisor feedback / call notes<textarea name="feedback" rows={3} defaultValue={row.feedback || ""} maxLength={3000} placeholder="Record what the supervisor said, concerns, support required or next actions…"/></label>
           <button className="primary" type="submit" disabled={busyId === row.id}>{busyId === row.id ? "Saving…" : "Save call record"}</button>
