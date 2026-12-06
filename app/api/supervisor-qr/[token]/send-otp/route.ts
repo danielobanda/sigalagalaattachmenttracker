@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const admin = adminClient();
     const tokenHash = hashToken(token);
     const { data: verification } = await admin.from("supervisor_qr_verifications")
-      .select("id,logbook_entry_id,expires_at,consumed_at,otp_last_sent_at,otp_send_count,otp_window_started_at")
+      .select("id,logbook_entry_id,expires_at,consumed_at,otp_last_sent_at,otp_send_count,otp_window_started_at,otp_total_sends")
       .eq("token_hash", tokenHash).maybeSingle();
     if (!verification || verification.consumed_at || new Date(verification.expires_at).getTime() <= Date.now())
       return NextResponse.json({ error: "This QR code is invalid, expired or already used." }, { status: 410 });
@@ -51,6 +51,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const now = Date.now();
     if (verification.otp_last_sent_at && now - new Date(verification.otp_last_sent_at).getTime() < 60_000)
       return NextResponse.json({ error: "Please wait one minute before requesting another code." }, { status: 429 });
+    if (Number(verification.otp_total_sends || 0) >= 5) return NextResponse.json({ error: "This QR code has reached its SMS code limit. Ask the student to generate a new QR code." }, { status: 429 });
     const windowStart = verification.otp_window_started_at ? new Date(verification.otp_window_started_at).getTime() : 0;
     const sendCount = windowStart && now - windowStart < 15 * 60_000 ? Number(verification.otp_send_count || 0) : 0;
     if (sendCount >= 3) return NextResponse.json({ error: "Too many code requests. Generate a new QR code or try again later." }, { status: 429 });
@@ -84,6 +85,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       otp_verified_at: null,
       otp_last_sent_at: new Date(now).toISOString(),
       otp_send_count: sendCount + 1,
+      otp_total_sends: Number(verification.otp_total_sends || 0) + 1,
       otp_window_started_at: sendCount ? verification.otp_window_started_at : new Date(now).toISOString(),
     }).eq("id", verification.id).is("consumed_at", null);
     if (saveError) return NextResponse.json({ error: "The code was sent, but could not be linked to this QR. Please generate a new QR code." }, { status: 500 });
