@@ -48,7 +48,7 @@ export function SupervisorWorkReview({ token }: { token: string }) {
   return <main className="supervisorReviewShell">
     <header className="supervisorReviewHeader"><div className="supervisorReviewBrand"><ShieldCheck size={25}/><div><b>SIGALAGALA NATIONAL POLYTECHNIC</b><small>ATTACHMENT WORK VERIFICATION</small></div></div></header>
     <section className="supervisorReviewCard">
-      {complete ? <div className="supervisorReviewComplete"><CheckCircle2 size={48}/><h1>Review submitted</h1><p>You have {complete}d this student's daily work entry. The result is now recorded in the student's attachment logbook.</p><b>Thank you for supporting workplace training.</b></div>
+      {complete ? <div className="supervisorReviewComplete"><CheckCircle2 size={48}/><h1>Review submitted</h1><p>You have {complete === "approved" ? "approved" : "rejected"} this student's daily work entry. The result is now recorded in the student's attachment logbook.</p><b>Thank you for supporting workplace training.</b></div>
       : error && !data ? <div className="supervisorReviewError"><XCircle size={35}/><h1>Verification unavailable</h1><p>{error}</p></div>
       : !data ? <div className="supervisorReviewLoading"><Clock3 size={24}/> Loading submitted work…</div>
       : <>
