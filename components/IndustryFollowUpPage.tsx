@@ -118,7 +118,6 @@ export function IndustryFollowUpPage() {
     {visible.map(row => {
       const student = row.students || {};
       const company = row.placements?.organizations || {};
-      const done = ["completed","cancelled"].includes(row.status);
       return <article className="panel industryFollowupCard" key={row.id}>
         <div className="industryFollowupHead">
           <div><span className="industryFollowupKicker">FOLLOW-UP {row.followup_number}</span><h2>{student.full_name || "Student"} <small>{student.admission_number || ""}</small></h2><p>{student.course || "Course not recorded"} · {company.name || "Workplace not recorded"}</p></div>
