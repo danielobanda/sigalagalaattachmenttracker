@@ -88,12 +88,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const admin = getAdmin();
     const tokenHash = hashToken(token);
     const { data: verification } = await admin.from("supervisor_qr_verifications")
-      .select("logbook_entry_id,otp_verified_at,consumed_at,expires_at")
+      .select("logbook_entry_id,consumed_at,expires_at")
       .eq("token_hash", tokenHash).maybeSingle();
     if (!verification || verification.consumed_at || new Date(verification.expires_at).getTime() <= Date.now()) {
       return NextResponse.json({ error: "This QR code is invalid, expired or already used." }, { status: 410 });
     }
-    if (!verification.otp_verified_at) return NextResponse.json({ error: "Verify the SMS code sent to the college-registered supervisor phone before submitting a decision." }, { status: 403 });
     const { data: entry } = await admin.from("logbook_entries").select("student_id,placement_id").eq("id", verification.logbook_entry_id).maybeSingle();
     if (!entry?.placement_id) return NextResponse.json({ error: "The work entry has no confirmed placement." }, { status: 409 });
     const { data: confirmation } = await admin.from("student_placement_confirmations")
@@ -103,6 +102,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
       return NextResponse.json({ error: "The institution-verified supervisor contact is unavailable." }, { status: 409 });
+    }
+    const normalizePhone = (value: string) => {
+      const digits = value.replace(/\\D/g, "");
+      if (digits.length === 12 && digits.startsWith("254")) return "+" + digits;
+      if (digits.length === 10 && digits.startsWith("0")) return "+254" + digits.slice(1);
+      if (digits.length === 9 && /^[17]/.test(digits)) return "+254" + digits;
+      return "";
+    };
+    const suppliedPhone = typeof body.phone === "string" ? normalizePhone(body.phone) : "";
+    const registeredPhone = normalizePhone(confirmation.company_contact_phone);
+    if (!suppliedPhone || !registeredPhone || suppliedPhone !== registeredPhone) {
+      return NextResponse.json({ error: "The phone number does not match the supervisor contact verified by the college." }, { status: 403 });
     }
     const { data, error } = await admin.rpc("complete_supervisor_qr_verification", {
       p_token_hash: tokenHash,
