@@ -288,6 +288,7 @@ export function StudentCompliancePage() {
           <div className="panelTitle"><div><b>Photo evidence of work completed</b><small>Take a fresh photo using your phone camera, or choose an existing work photo. JPG, PNG or WebP · maximum 8 MB.</small></div></div>
           <label className="complianceField">Take / choose work photo<input type="file" accept="image/*" capture="environment" onChange={e => setWorkPhoto(e.target.files?.[0] || null)}/></label>
           {workPhoto && <p className="complianceHint">{workPhoto.name} · {(workPhoto.size / 1024 / 1024).toFixed(2)} MB</p>}
+          {pendingWorkPhotoId && <p className="complianceNotice">Photo uploaded. Submit your daily logbook below to attach this photo to that exact work entry before generating its supervisor QR code.</p>}
           <button className="primary" disabled={busy || !workPhoto} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
           <h3 className="complianceSubhead">Submitted work photos</h3>
           <div className="complianceList">{documents.filter(d => d.document_type === "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{new Date(d.created_at).toLocaleDateString("en-KE")} · awaiting review</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View photo</button></div>)}{!documents.some(d => d.document_type === "Work evidence photo") && <p className="empty">No work evidence photos uploaded yet.</p>}</div>
