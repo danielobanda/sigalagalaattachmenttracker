@@ -73,8 +73,9 @@ export function StudentCompliancePage() {
         const { data: plRows } = await db.from("placements").select("id, student_id, students(full_name, admission_number), organizations(name)").order("created_at", { ascending: false }).limit(100);
         const { data: scores } = await db.from("assessments").select("*").order("created_at", { ascending: false }).limit(100);
         setAssessments(scores || []);
+        const { data: verificationRows } = await db.from("student_placement_confirmations").select("*, students(full_name, admission_number), placements(organizations(name))").order("created_at", { ascending: false }).limit(100);
+        setConfirmations(verificationRows || []);
         setDocuments([]);
-        setConfirmations([]);
         setLogs([]);
         setChecks([]);
         setPlacement(plRows?.[0] || null);
@@ -151,6 +152,21 @@ export function StudentCompliancePage() {
     finally { setBusy(false); }
   }
 
+  async function verifyPlacement(c: Row) {
+    if (!user || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
+    setBusy(true);
+    try {
+      const db: any = createClient();
+      const { error } = await db.from("student_placement_confirmations").update({
+        institution_verified_at: new Date().toISOString(), verified_by: user.id,
+        verification_comment: "Placement details reviewed by authorized staff."
+      }).eq("id", c.id);
+      if (error) throw error;
+      setNotice("Placement confirmation marked as verified."); await load();
+    } catch (e: any) { setNotice("Placement verification failed: " + e.message); }
+    finally { setBusy(false); }
+  }
+
   async function submitAssessment() {
     if (!user || !placement || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
     const score = Number(assessmentScore);
@@ -179,8 +195,8 @@ export function StudentCompliancePage() {
   const isStudent = user?.role === "student";
   const confirmed = confirmations.some(c => c.placement_id === placement?.id);
   const attendedDays = new Set(checks.map(c => new Date(c.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }))).size;
-  return <main className="page compliancePage">
-    <div className="crumb"><Link href="/dashboard">Dashboard</Link> <span>/</span> Attachment Compliance</div>
+  return <section className="compliancePage">
+
     <div className="pageHeading"><div><h1>Student Attachment Compliance</h1><p>Placement evidence, daily learning, attendance and supervisor assessment records.</p></div><button className="smallAction" onClick={() => void load()}><RefreshCw size={14}/> Refresh</button></div>
     {notice && <div className="complianceNotice" role="status">{notice}</div>}
     {isStudent && student && <>
@@ -232,7 +248,6 @@ export function StudentCompliancePage() {
       </> : <p className="empty">No placement record is available to assess.</p>}
       <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
     </section>}
-    <p className="complianceHint"><Link href="/dashboard"><ArrowLeft size={13}/> Back to portal dashboard</Link></p>
-    <footer className="portalFooter">© 2026 Obanda Global Tech Solutions. All rights reserved.</footer>
-  </main>;
+    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Placement confirmations awaiting review</b><small>Check the student's workplace contact details before verifying the placement.</small></div></div>{confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_email || c.company_contact_phone || "No contact details"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small></div>{!c.institution_verified_at && <button className="smallAction success" disabled={busy} onClick={() => void verifyPlacement(c)}>Verify placement</button>}</div>)}{!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}</section>}
+  </section>;
 }
