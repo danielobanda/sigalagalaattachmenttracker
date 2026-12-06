@@ -15,6 +15,7 @@ export function StudentCompliancePage() {
   const [user, setUser] = useState<Row | null>(null);
   const [student, setStudent] = useState<Row | null>(null);
   const [placement, setPlacement] = useState<Row | null>(null);
+  const [placementOptions, setPlacementOptions] = useState<Row[]>([]);
   const [documents, setDocuments] = useState<Row[]>([]);
   const [confirmations, setConfirmations] = useState<Row[]>([]);
   const [assessments, setAssessments] = useState<Row[]>([]);
@@ -70,15 +71,17 @@ export function StudentCompliancePage() {
       } else {
         setStudent(null);
         setPlacement(null);
-        const { data: plRows } = await db.from("placements").select("id, student_id, students(full_name, admission_number), organizations(name)").order("created_at", { ascending: false }).limit(100);
-        const { data: scores } = await db.from("assessments").select("*").order("created_at", { ascending: false }).limit(100);
-        setAssessments(scores || []);
+        const { data: plRows, error: placementsError } = await db.from("placements").select("id, student_id, students(full_name, admission_number), organizations(name)").order("created_at", { ascending: false }).limit(100);
+        if (placementsError) throw placementsError;
+        setPlacementOptions(plRows || []);
+        setPlacement(null);
+        setAssessments([]);
         const { data: verificationRows } = await db.from("student_placement_confirmations").select("*, students(full_name, admission_number), placements(organizations(name))").order("created_at", { ascending: false }).limit(100);
         setConfirmations(verificationRows || []);
         setDocuments([]);
         setLogs([]);
         setChecks([]);
-        setPlacement(plRows?.[0] || null);
+        // Staff must explicitly select the student placement before recording an assessment.
       }
     } catch (e: any) {
       setNotice(e.message || "Unable to load attachment compliance records.");
@@ -281,6 +284,17 @@ export function StudentCompliancePage() {
       </section>
     </>}
     {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Supervisor assessment entry</b><small>Record a formal assessment for a placement assigned to your account.</small></div></div>
+      <label className="complianceField">Select student placement<select value={placement?.id || ""} onChange={async e => {
+        const selected = placementOptions.find(p => p.id === e.target.value) || null;
+        setPlacement(selected);
+        setAssessments([]);
+        if (selected) {
+          const db: any = createClient();
+          const { data, error } = await db.from("assessments").select("*").eq("placement_id", selected.id).order("created_at", { ascending: false });
+          if (error) setNotice("Could not load assessments for this placement: " + error.message);
+          else setAssessments(data || []);
+        }
+      }}><option value="">Choose a student and workplace…</option>{placementOptions.map(p => <option key={p.id} value={p.id}>{p.students?.full_name || "Student"} · {p.students?.admission_number || "No admission number"} · {p.organizations?.name || "No workplace"}</option>)}</select></label>
       {placement ? <><div className="complianceDetails"><div><small>STUDENT</small><b>{placement.students?.full_name || "Assigned student"}</b></div><div><small>WORKPLACE</small><b>{placement.organizations?.name || "—"}</b></div></div>
         <div className="complianceForm"><label>Assessment type<select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}><option>Interim assessment</option><option>Final assessment</option><option>Workplace performance</option><option>Professional conduct</option></select></label><label>Score (0–100)<input type="number" min="0" max="100" value={assessmentScore} onChange={e => setAssessmentScore(e.target.value)}/></label></div>
         <label className="complianceField">Assessment comments<textarea rows={3} value={assessmentComment} onChange={e => setAssessmentComment(e.target.value)} placeholder="Provide evidence-based feedback…"/></label>
