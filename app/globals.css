@@ -121,3 +121,7 @@
 .supervisorReviewForm>.supervisorApprove{border:0;border-radius:3px;padding:10px 14px;font-size:11px;font-weight:700;margin:3px 0 8px}
 @media(max-width:700px){.industryFollowupToolbar{align-items:stretch;flex-direction:column}.industryFollowupToolbar select{width:100%}.industryFollowupGrid{grid-template-columns:1fr 1fr}.industryFollowupHead{flex-direction:column}.industryFollowupMeta{flex-direction:column;gap:8px}}
 @media(max-width:460px){.industryFollowupGrid{grid-template-columns:1fr}}
+
+.placementVerifyActions{display:flex;gap:8px;align-items:center;margin-top:9px}
+.placementVerifyActions input{min-width:220px;max-width:420px;flex:1;border:1px solid #d8e1d9;border-radius:3px;padding:8px 10px;font-size:10px;color:#304238}
+@media(max-width:600px){.placementVerifyActions{align-items:stretch;flex-direction:column}.placementVerifyActions input{max-width:none;width:100%}}
