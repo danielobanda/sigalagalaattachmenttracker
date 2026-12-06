@@ -49,13 +49,22 @@ export function AuthPages() {
         if(password.length<8) throw new Error("Use a password with at least 8 characters.");
         if(password!==confirm) throw new Error("Password and Confirm Password do not match.");
         const supabase=createClient();
-        const {error}=await supabase.auth.signUp({
+        const {data,error}=await supabase.auth.signUp({
           email:email.trim(),
           password,
           options:{data:{username:username.trim(),full_name:fullName.trim()},emailRedirectTo:window.location.origin+"/auth/callback"}
         });
         if(error) throw error;
-        setSuccess("Registration received. Check your email to confirm your account before signing in.");
+        if(data.session) {
+          const response=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+          const result=await response.json();
+          if(!response.ok) throw new Error(result.error||"Account created, but automatic sign-in failed. Please sign in.");
+          setSuccess("Student account activated successfully. Opening your dashboard…");
+          router.replace(result.role==="student"?"/student":"/dashboard");
+          router.refresh();
+          return;
+        }
+        setSuccess("Registration was received, but email confirmation is still enabled. Ask the administrator to disable email confirmation for this testing environment, or use a real email address.");
         return;
       }
       const response=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
