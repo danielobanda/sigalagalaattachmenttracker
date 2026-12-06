@@ -31,6 +31,15 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
       .eq("id", verification.logbook_entry_id).maybeSingle();
     if (entryError || !entry) return NextResponse.json({ error: "The submitted work entry is no longer available." }, { status: 404 });
 
+    const { data: confirmation } = await admin.from("student_placement_confirmations")
+      .select("company_contact_name,company_contact_phone,institution_verified_at")
+      .eq("placement_id", entry.placement_id).eq("student_id", entry.student_id)
+      .not("institution_verified_at", "is", null)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
+      return NextResponse.json({ error: "The workplace supervisor contact has not been verified by the institution." }, { status: 409 });
+    }
+
     const [{ data: student }, { data: placement }] = await Promise.all([
       admin.from("students").select("full_name,admission_number,course,department").eq("id", entry.student_id).maybeSingle(),
       entry.placement_id
@@ -59,7 +68,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
       workplace: (placement as any)?.organizations?.name || "Workplace not recorded",
       workplaceAddress: (placement as any)?.organizations?.physical_address || "",
       evidence: evidence.filter(Boolean),
-      expiresAt: verification.expires_at,
+      expiresAt: verification.expires_at,\n      supervisor: { name: confirmation.company_contact_name, phoneMasked: confirmation.company_contact_phone.length >= 7 ? confirmation.company_contact_phone.slice(0, 4) + "••••" + confirmation.company_contact_phone.slice(-3) : "registered phone" },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Unable to load this work verification." }, { status: 500 });
@@ -71,21 +80,35 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const { token } = await context.params;
     if (!token || token.length < 32 || token.length > 100) return NextResponse.json({ error: "This verification link is invalid." }, { status: 404 });
     const body = await request.json();
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const phone = typeof body.phone === "string" ? body.phone.trim() : "";
     const decision = body.decision;
     const comment = typeof body.comment === "string" ? body.comment.trim() : "";
-    if (name.length < 2 || name.length > 120) return NextResponse.json({ error: "Enter the supervisor's full name." }, { status: 400 });
-    if (!/^[+0-9() .-]{7,32}$/.test(phone)) return NextResponse.json({ error: "Enter a valid company contact phone number." }, { status: 400 });
     if (!["approved", "rejected"].includes(decision)) return NextResponse.json({ error: "Choose approve or reject." }, { status: 400 });
     if (comment.length > 1000) return NextResponse.json({ error: "The comment must be 1,000 characters or fewer." }, { status: 400 });
 
     const admin = getAdmin();
+    const tokenHash = hashToken(token);
+    const { data: verification } = await admin.from("supervisor_qr_verifications")
+      .select("logbook_entry_id,otp_verified_at,consumed_at,expires_at")
+      .eq("token_hash", tokenHash).maybeSingle();
+    if (!verification || verification.consumed_at || new Date(verification.expires_at).getTime() <= Date.now()) {
+      return NextResponse.json({ error: "This QR code is invalid, expired or already used." }, { status: 410 });
+    }
+    if (!verification.otp_verified_at) return NextResponse.json({ error: "Verify the SMS code sent to the college-registered supervisor phone before submitting a decision." }, { status: 403 });
+    const { data: entry } = await admin.from("logbook_entries").select("student_id,placement_id").eq("id", verification.logbook_entry_id).maybeSingle();
+    if (!entry?.placement_id) return NextResponse.json({ error: "The work entry has no confirmed placement." }, { status: 409 });
+    const { data: confirmation } = await admin.from("student_placement_confirmations")
+      .select("company_contact_name,company_contact_phone,institution_verified_at")
+      .eq("placement_id", entry.placement_id).eq("student_id", entry.student_id)
+      .not("institution_verified_at", "is", null)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
+      return NextResponse.json({ error: "The institution-verified supervisor contact is unavailable." }, { status: 409 });
+    }
     const { data, error } = await admin.rpc("complete_supervisor_qr_verification", {
-      p_token_hash: hashToken(token),
+      p_token_hash: tokenHash,
       p_decision: decision,
-      p_supervisor_name: name,
-      p_supervisor_phone: phone,
+      p_supervisor_name: confirmation.company_contact_name,
+      p_supervisor_phone: confirmation.company_contact_phone,
       p_comment: comment || null,
     });
     if (error) return NextResponse.json({ error: "The review could not be saved. Please try again." }, { status: 500 });
