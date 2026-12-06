@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {usePathname,useRouter} from "next/navigation";
 import Link from "next/link";
-import {Activity,AlertCircle, Bell,BookOpen,Building2,CalendarDays,Camera,Check,CheckCircle2,ChevronDown,ClipboardList,FileBarChart,FileText,GraduationCap,Home,LogOut,Mail,MapPin,Menu,Plus,Printer,Search,Settings,ShieldCheck,Trash2,User,Users,X,Edit3,Save,LockKeyhole} from "lucide-react";
+import {Activity,AlertCircle, Bell,BookOpen,Building2,CalendarDays,Camera,Check,CheckCircle2,ChevronDown,ClipboardList,FileBarChart,FileText,GraduationCap,Home,LogOut,Mail,MapPin,Menu,PhoneCall,Plus,Printer,Search,Settings,ShieldCheck,Trash2,User,Users,X,Edit3,Save,LockKeyhole} from "lucide-react";
 import {createClient} from "@/lib/supabase/client";
 import {StudentCompliancePage} from "@/components/StudentCompliancePage";
 import {IndustryFollowUpPage} from "@/components/IndustryFollowUpPage";
