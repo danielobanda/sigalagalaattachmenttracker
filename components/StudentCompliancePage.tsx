@@ -25,6 +25,7 @@ export function StudentCompliancePage() {
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
   const [file, setFile] = useState<File | null>(null);
   const [workPhoto, setWorkPhoto] = useState<File | null>(null);
+  const [pendingWorkPhotoId, setPendingWorkPhotoId] = useState<string | null>(null);
   const [tasks, setTasks] = useState("");
   const [reflection, setReflection] = useState("");
   const [tools, setTools] = useState("");
@@ -136,16 +137,17 @@ export function StudentCompliancePage() {
       const path = user.id + "/" + student.id + "/work-evidence-" + crypto.randomUUID() + "-" + safeName;
       const { error: uploadError } = await db.storage.from("attachment-documents").upload(path, workPhoto, { contentType: workPhoto.type, upsert: false });
       if (uploadError) throw uploadError;
-      const { error: rowError } = await db.from("attachment_documents").insert({
+      const { data: photoRow, error: rowError } = await db.from("attachment_documents").insert({
         student_id: student.id, placement_id: placement?.id || null, uploaded_by: user.id,
         bucket_id: "attachment-documents", object_path: path, original_name: workPhoto.name,
         document_type: "Work evidence photo", mime_type: workPhoto.type,
         size_bytes: workPhoto.size, status: "submitted"
-      });
-      if (rowError) {
+      }).select("id").single();
+      if (rowError || !photoRow) {
         await db.storage.from("attachment-documents").remove([path]);
-        throw rowError;
+        throw rowError || new Error("Could not save photo details.");
       }
+      setPendingWorkPhotoId(photoRow.id);
       setWorkPhoto(null);
       setNotice("Work evidence photo uploaded securely and attached to your attachment record.");
       await load();
@@ -160,13 +162,19 @@ export function StudentCompliancePage() {
     setBusy(true);
     try {
       const db: any = createClient();
-      const { error } = await db.from("logbook_entries").insert({
+      const { data: createdEntry, error } = await db.from("logbook_entries").insert({
         student_id: student.id, placement_id: placement?.id || null,
         entry_date: new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }),
         tasks: tasks.trim(), skills: [skill], learning_reflection: reflection.trim(),
         tools_used: tools.trim() || null, challenges: challenges.trim() || null, hours_worked: numericHours, status: "submitted"
-      });
-      if (error) throw error;
+      }).select("id").single();
+      if (error || !createdEntry) throw error || new Error("Could not create the logbook entry.");
+      if (pendingWorkPhotoId) {
+        const { error: linkError } = await db.from("attachment_documents")
+          .update({ logbook_entry_id: createdEntry.id }).eq("id", pendingWorkPhotoId);
+        if (linkError) throw linkError;
+        setPendingWorkPhotoId(null);
+      }
       setTasks(""); setReflection(""); setTools(""); setChallenges("");
       setNotice("Structured daily logbook submitted for supervisor review."); await load();
     } catch (e: any) { setNotice("Logbook submission failed: " + e.message); }
