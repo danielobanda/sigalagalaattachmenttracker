@@ -7,7 +7,33 @@ import { ClipboardCheck, FileUp, MapPin, Printer, RefreshCw, ShieldCheck, Upload
 
 type Row = Record<string, any>;
 const DOCUMENT_TYPES = ["Introduction letter", "Placement letter", "Acceptance letter", "Logbook", "Assessment form", "Other supporting document"];
-const SKILLS = ["ICT Support", "Networking", "Web Development", "Hardware Maintenance", "Electrical Installation", "Business Operations", "Customer Service", "Communication"];
+const COURSE_SKILLS: Record<string, string[]> = {
+  ict: ["ICT Support", "Network Configuration", "Web Development", "Database Management", "Hardware Maintenance", "Cybersecurity", "Software Installation", "User Support"],
+  electrical: ["Electrical Installation", "Electrical Wiring", "Circuit Testing", "Motor Control", "Electrical Maintenance", "Electrical Safety", "Fault Diagnosis", "Renewable Energy Systems"],
+  agriculture: ["Crop Production", "Soil Management", "Pest and Disease Control", "Irrigation Practices", "Livestock Management", "Farm Records", "Agricultural Extension", "Post-harvest Handling"],
+  science: ["Laboratory Safety", "Sample Preparation", "Equipment Calibration", "Chemical Handling", "Data Analysis", "Quality Control", "Scientific Reporting", "Laboratory Maintenance"],
+  building: ["Site Preparation", "Setting Out", "Concrete and Masonry Work", "Material Testing", "Construction Drawings", "Quantity Estimation", "Site Safety", "Building Inspection"],
+  business: ["Office Administration", "Records Management", "Customer Service", "Bookkeeping", "Procurement", "Business Communication", "Digital Office Tools", "Entrepreneurship"],
+  health: ["Patient Care", "Infection Prevention", "Vital Signs Monitoring", "Clinical Documentation", "Health Education", "Medical Equipment Handling", "Patient Communication", "Workplace Safety"],
+  hospitality: ["Food Preparation", "Food Safety and Hygiene", "Front Office Operations", "Housekeeping", "Customer Service", "Food and Beverage Service", "Event Support", "Hospitality Records"],
+  mechanical: ["Machine Operation", "Mechanical Maintenance", "Fabrication", "Welding", "Technical Drawing and CAD", "Fault Diagnosis", "Workshop Safety", "Equipment Servicing"],
+  liberal: ["Professional Communication", "Research Skills", "Community Engagement", "Records Management", "Digital Literacy", "Public Relations", "Report Writing", "Teamwork"],
+};
+const GENERAL_SKILLS = ["Professional Communication", "Teamwork", "Time Management", "Problem Solving", "Digital Literacy", "Workplace Safety"];
+function getSkillsForCourse(course: string) {
+  const value = course.toLowerCase();
+  if (value.includes("ict") || value.includes("information technology")) return COURSE_SKILLS.ict;
+  if (value.includes("electrical")) return COURSE_SKILLS.electrical;
+  if (value.includes("agriculture")) return COURSE_SKILLS.agriculture;
+  if (value.includes("applied science") || value.includes("laboratory")) return COURSE_SKILLS.science;
+  if (value.includes("building") || value.includes("civil engineering")) return COURSE_SKILLS.building;
+  if (value.includes("business") || value.includes("administration")) return COURSE_SKILLS.business;
+  if (value.includes("health")) return COURSE_SKILLS.health;
+  if (value.includes("hospitality")) return COURSE_SKILLS.hospitality;
+  if (value.includes("mechanical")) return COURSE_SKILLS.mechanical;
+  if (value.includes("liberal")) return COURSE_SKILLS.liberal;
+  return GENERAL_SKILLS;
+}
 
 export function StudentCompliancePage() {
   const [loading, setLoading] = useState(true);
@@ -31,7 +57,7 @@ export function StudentCompliancePage() {
   const [tools, setTools] = useState("");
   const [challenges, setChallenges] = useState("");
   const [hours, setHours] = useState("8");
-  const [skill, setSkill] = useState(SKILLS[0]);
+  const [skill, setSkill] = useState(GENERAL_SKILLS[0]);
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -55,6 +81,7 @@ export function StudentCompliancePage() {
         const { data: st, error: stError } = await db.from("students").select("*").eq("profile_id", auth.user.id).single();
         if (stError || !st) throw new Error("Your student register record is not linked to this login. Contact the Registrar.");
         setStudent(st);
+        setSkill(getSkillsForCourse(st.course || "")[0]);
         const [pl, docs, conf, logsRes, checksRes] = await Promise.all([
           db.from("placements").select("*, organizations(name, physical_address, contact_person, contact_email, contact_phone)").eq("student_id", st.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
           db.from("attachment_documents").select("*").eq("student_id", st.id).order("created_at", { ascending: false }),
@@ -270,6 +297,7 @@ export function StudentCompliancePage() {
 
   if (loading) return <div className="loading">Loading attachment compliance records…</div>;
   const isStudent = user?.role === "student";
+  const availableSkills = getSkillsForCourse(student?.course || "");
   const activeConfirmation = confirmations.find(c => c.placement_id === placement?.id);
   const confirmed = !!activeConfirmation?.institution_verified_at;
   const attendedDays = new Set(checks.map(c => new Date(c.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }))).size;
@@ -314,7 +342,7 @@ export function StudentCompliancePage() {
           <label className="complianceField">Learning reflection<textarea value={reflection} onChange={e => setReflection(e.target.value)} rows={3} placeholder="What knowledge or skill did you gain?"/></label>
           <label className="complianceField">Tools / resources used<input value={tools} onChange={e => setTools(e.target.value)} placeholder="Software, tools, equipment…"/></label>
           <label className="complianceField">Challenges encountered<input value={challenges} onChange={e => setChallenges(e.target.value)} placeholder="Describe any challenge (optional)"/></label>
-          <div className="complianceForm"><label>Skill area<select value={skill} onChange={e => setSkill(e.target.value)}>{SKILLS.map(s => <option key={s}>{s}</option>)}</select></label><label>Hours worked<input type="number" min="0.5" max="24" step="0.5" value={hours} onChange={e => setHours(e.target.value)}/></label></div>
+          <div className="complianceForm"><label>Skill area<select value={skill} onChange={e => setSkill(e.target.value)}>{availableSkills.map(s => <option key={s}>{s}</option>)}</select></label><label>Hours worked<input type="number" min="0.5" max="24" step="0.5" value={hours} onChange={e => setHours(e.target.value)}/></label></div>
           <button className="primary" disabled={busy} onClick={() => void submitLogbook()}>Submit daily logbook</button>
         </section>
       </div>
