@@ -158,6 +158,8 @@ export function StudentCompliancePage() {
 
   async function uploadWorkPhoto() {
     if (!workPhoto || !student || !user) { setNotice("Take or choose a photo of the work you completed."); return; }
+    const placementVerified = !!placement && confirmations.some(c => c.placement_id === placement.id && !!c.institution_verified_at);
+    if (!placementVerified) { setNotice("Work photo evidence can be submitted after the Attachment Office verifies your placement."); return; }
     if (!["image/jpeg", "image/png", "image/webp"].includes(workPhoto.type)) {
       setNotice("Work evidence must be a JPG, PNG or WebP image."); return;
     }
@@ -190,6 +192,8 @@ export function StudentCompliancePage() {
   }
 
   async function submitLogbook() {
+    const placementVerified = !!placement && confirmations.some(c => c.placement_id === placement.id && !!c.institution_verified_at);
+    if (!placementVerified) { setNotice("Daily logbook submission is available after the Attachment Office verifies your placement."); return; }
     if (!student || !tasks.trim() || !reflection.trim()) { setNotice("Complete the work performed and learning reflection fields."); return; }
     const numericHours = Number(hours);
     if (!Number.isFinite(numericHours) || numericHours <= 0 || numericHours > 24) { setNotice("Enter hours between 0 and 24."); return; }
@@ -369,7 +373,8 @@ export function StudentCompliancePage() {
           <label className="complianceField">Take / choose work photo<input type="file" accept="image/*" capture="environment" onChange={e => setWorkPhoto(e.target.files?.[0] || null)}/></label>
           {workPhoto && <p className="complianceHint">{workPhoto.name} · {(workPhoto.size / 1024 / 1024).toFixed(2)} MB</p>}
           {pendingWorkPhotoId && <p className="complianceNotice">Photo uploaded. Submit your daily logbook below to link it to the exact work entry.</p>}
-          <button className="primary" disabled={busy || !workPhoto} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
+          <button className="primary" disabled={busy || !workPhoto || !placementReady} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
+          {!placementReady && <p className="complianceHint">Work photos can be submitted after your workplace is verified by the college.</p>}
           <h3 className="complianceSubhead">Submitted work photos</h3>
           <div className="complianceList">{documents.filter(d => d.document_type === "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{new Date(d.created_at).toLocaleDateString("en-KE")} · awaiting review</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View photo</button></div>)}{!documents.some(d => d.document_type === "Work evidence photo") && <p className="empty">No work evidence photos uploaded yet.</p>}</div>
         </details>
