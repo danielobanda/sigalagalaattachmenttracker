@@ -94,8 +94,8 @@ export function IndustryFollowUpPage() {
     finally { setBusyId(""); }
   }
 
-  const visible = rows.filter(r => filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= today : r.status === filter));
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const visible = rows.filter(r => filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= today : r.status === filter));
   const due = rows.filter(r => r.status === "scheduled" && r.scheduled_for <= today).length;
   const completed = rows.filter(r => r.status === "completed").length;
   const unreachable = rows.filter(r => r.status === "unreachable").length;
