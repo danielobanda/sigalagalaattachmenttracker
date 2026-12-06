@@ -12,7 +12,7 @@
 - A QR is generated only for a submitted logbook entry linked to a placement whose supervisor contact has been institutionally verified.
 - The QR token is random, stored as a SHA-256 hash, expires after 72 hours and is consumed after one decision.
 - The supervisor enters the registered mobile number. The API compares it with the institution-verified contact and sends a six-digit OTP.
-- OTP lifetime: 5 minutes. Maximum 5 verification attempts. Resend cooldown: 60 seconds. Maximum 3 sends per 15-minute window.
+- OTP lifetime: 5 minutes. Maximum 5 verification attempts per OTP. Resend cooldown: 60 seconds. Maximum 3 sends per 15-minute window and 5 sends over the lifetime of one QR token.
 - OTP hashes are HMAC-SHA256 using `OTP_HASH_SECRET` (or the server-only Supabase service-role key as fallback).
 - Only the registered supervisor name and phone from the verified placement are written to the final QR decision. The public page cannot submit an arbitrary supervisor identity.
 
