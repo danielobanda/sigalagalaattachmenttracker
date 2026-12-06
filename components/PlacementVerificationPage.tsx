@@ -13,6 +13,19 @@ type VerificationForm = {
   contactPhone: string;
   notes: string;
 };
+type AuditRow = {
+  id: string;
+  placement_id: string;
+  decision: "approve" | "reject";
+  contact_method: ContactMethod;
+  contact_outcome: ContactOutcome;
+  contacted_at: string;
+  employer_contact_name: string | null;
+  employer_contact_phone: string | null;
+  notes: string;
+  verified_by: string;
+  created_at: string;
+};
 type PlacementRow = {
   id: string;
   status: string;
@@ -26,7 +39,7 @@ type PlacementRow = {
 const newForm = (): VerificationForm => ({
   method: "phone_call",
   outcome: "pending",
-  contactedAt: new Date().toISOString().slice(0, 16),
+  contactedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
   contactName: "",
   contactPhone: "",
   notes: "",
@@ -34,6 +47,7 @@ const newForm = (): VerificationForm => ({
 
 export function PlacementVerificationPage() {
   const [rows, setRows] = useState<PlacementRow[]>([]);
+  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [forms, setForms] = useState<Record<string, VerificationForm>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -73,6 +87,17 @@ export function PlacementVerificationPage() {
       for (const row of mapped) if (!next[row.id]) next[row.id] = newForm();
       return next;
     });
+    try {
+      const historyResponse = await fetch("/api/admin/placement-verification", { cache: "no-store" });
+      if (historyResponse.ok) {
+        const history = await historyResponse.json();
+        setAuditRows(Array.isArray(history.records) ? history.records : []);
+      } else {
+        setNotice("Placement submissions loaded, but verification history could not be retrieved.");
+      }
+    } catch {
+      setNotice("Placement submissions loaded, but verification history could not be retrieved.");
+    }
     setLoading(false);
   }, []);
 
@@ -179,6 +204,27 @@ export function PlacementVerificationPage() {
           </section>
         );
       })}
+      <section className="panel" style={{marginTop:20}}>
+        <h2>Recent employer verification history</h2>
+        <p>Latest 100 recorded decisions. This history is visible only to active administrators.</p>
+        {auditRows.length === 0 ? <p>No verification decisions have been recorded yet.</p> : (
+          <div style={{display:"grid",gap:12}}>
+            {auditRows.map(record => (
+              <article key={record.id} style={{borderTop:"1px solid var(--border, #ddd)",paddingTop:12}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+                  <b>{record.decision === "approve" ? "Placement approved" : "Placement returned"}</b>
+                  <small>{new Date(record.created_at).toLocaleString()}</small>
+                </div>
+                <p><b>Contact:</b> {record.contact_method.replaceAll("_"," ")} · <b>Outcome:</b> {record.contact_outcome.replaceAll("_"," ")}</p>
+                {record.employer_contact_name && <p><b>Employer representative:</b> {record.employer_contact_name}</p>}
+                {record.employer_contact_phone && <p><b>Official contact detail:</b> {record.employer_contact_phone}</p>}
+                <p><b>Officer notes:</b> {record.notes}</p>
+                <small>Placement reference: {record.placement_id} · Officer account: {record.verified_by}</small>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
