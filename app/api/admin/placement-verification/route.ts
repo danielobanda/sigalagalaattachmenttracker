@@ -4,6 +4,46 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
+async function getAuthorizedAdmin(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !publishableKey || !serviceKey) {
+    return { response: NextResponse.json({ error: "Placement verification is not configured." }, { status: 503 }) };
+  }
+  const session = createServerClient(url, publishableKey, {
+    cookies: { getAll: () => request.cookies.getAll(), setAll: () => {} },
+  });
+  const { data: auth, error: authError } = await session.auth.getUser();
+  if (authError || !auth.user) {
+    return { response: NextResponse.json({ error: "Sign in to continue." }, { status: 401 }) };
+  }
+  const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: actor, error: actorError } = await admin.from("profiles")
+    .select("id,role,is_active").eq("id", auth.user.id).maybeSingle();
+  if (actorError || !actor?.is_active || actor.role !== "admin") {
+    return { response: NextResponse.json({ error: "Only an active Attachment Office administrator can access placement verification." }, { status: 403 }) };
+  }
+  return { admin, actorId: auth.user.id };
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const authorized = await getAuthorizedAdmin(request);
+    if ("response" in authorized) return authorized.response;
+    const { data, error } = await authorized.admin.from("placement_verification_audit")
+      .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      return NextResponse.json({ error: "Verification history could not be loaded." }, { status: 500 });
+    }
+    return NextResponse.json({ records: data || [] });
+  } catch {
+    return NextResponse.json({ error: "Unable to load verification history." }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
