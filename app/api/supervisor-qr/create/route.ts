@@ -35,13 +35,24 @@ export async function POST(request: NextRequest) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
-    const { error: insertError } = await admin.from("supervisor_qr_verifications").insert({
+    const { data: created, error: insertError } = await admin.from("supervisor_qr_verifications").insert({
       logbook_entry_id: entry.id,
       token_hash: tokenHash,
       created_by: auth.user.id,
       expires_at: expiresAt,
-    });
-    if (insertError) return NextResponse.json({ error: "Could not create the supervisor QR code. Please try again." }, { status: 500 });
+    }).select("id").single();
+    if (insertError || !created) return NextResponse.json({ error: "Could not create the supervisor QR code. Please try again." }, { status: 500 });
+
+    // A newly generated QR replaces any earlier active QR for this same entry.
+    const { error: invalidateError } = await admin.from("supervisor_qr_verifications")
+      .update({ consumed_at: new Date().toISOString() })
+      .eq("logbook_entry_id", entry.id)
+      .is("consumed_at", null)
+      .neq("id", created.id);
+    if (invalidateError) {
+      await admin.from("supervisor_qr_verifications").delete().eq("id", created.id);
+      return NextResponse.json({ error: "Could not refresh the supervisor QR code. Please try again." }, { status: 500 });
+    }
 
     const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
     return NextResponse.json({ url: origin + "/verify-work/" + token, expiresAt }, { headers: { "Cache-Control": "no-store" } });
