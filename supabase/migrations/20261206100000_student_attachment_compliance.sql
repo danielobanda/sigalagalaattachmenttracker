@@ -1,4 +1,7 @@
 -- Student attachment compliance workflow enhancements.
+alter table public.attachment_documents
+  add column if not exists document_type text not null default 'Other supporting document';
+
 alter table public.logbook_entries
   add column if not exists hours_worked numeric(4,2) check (hours_worked is null or (hours_worked > 0 and hours_worked <= 24)),
   add column if not exists tools_used text,
