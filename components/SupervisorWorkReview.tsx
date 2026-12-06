@@ -65,7 +65,7 @@ export function SupervisorWorkReview({ token }: { token: string }) {
           <label>Supervisor feedback / comment (optional)<textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} maxLength={1000} placeholder="Add feedback or explain why the entry is rejected…"/></label>
           <p className="supervisorReviewWarning">The QR code expires after 72 hours and can record only one decision. The system checks the entered number against the college-verified contact. The QR is single-use and expires after 72 hours.</p>
           {error && <div className="supervisorReviewInlineError">{error}</div>}
-          <div className="supervisorReviewActions"><button disabled={busy || phone.trim().length < 9} onClick={() => void decide("rejected")} className="supervisorReject"><XCircle size={16}/> Reject work</button><button disabled={busy || !otpVerified} onClick={() => void decide("approved")} className="supervisorApprove"><CheckCircle2 size={16}/> Approve work</button></div>
+          <div className="supervisorReviewActions"><button disabled={busy || phone.trim().length < 9} onClick={() => void decide("rejected")} className="supervisorReject"><XCircle size={16}/> Reject work</button><button disabled={busy || phone.trim().length < 9} onClick={() => void decide("approved")} className="supervisorApprove"><CheckCircle2 size={16}/> Approve work</button></div>
         </section>
       </>}
     </section>
