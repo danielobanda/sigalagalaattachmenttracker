@@ -23,6 +23,13 @@ export function IndustryFollowUpPage() {
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("search");
+    if (requested) setSearch(requested);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,7 +102,14 @@ export function IndustryFollowUpPage() {
   }
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-  const visible = rows.filter(r => filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= today : r.status === filter));
+  const visible = rows.filter(r => {
+    const student = r.students || {};
+    const company = r.placements?.organizations || {};
+    const term = search.trim().toLowerCase();
+    const matchesSearch = !term || [student.full_name, student.admission_number, company.name, r.supervisor_name].some(value => String(value || "").toLowerCase().includes(term));
+    const matchesStatus = filter === "all" || (filter === "due" ? r.status === "scheduled" && r.scheduled_for <= today : r.status === filter);
+    return matchesSearch && matchesStatus;
+  });
   const due = rows.filter(r => r.status === "scheduled" && r.scheduled_for <= today).length;
   const completed = rows.filter(r => r.status === "completed").length;
   const unreachable = rows.filter(r => r.status === "unreachable").length;
@@ -112,7 +126,7 @@ export function IndustryFollowUpPage() {
     </div>
     <div className="industryFollowupToolbar">
       <div><ShieldCheck size={17}/><span>The ILO coordinates college follow-up calls; HODs monitor students within their departments.</span></div>
-      <select value={filter} onChange={e => setFilter(e.target.value)}>
+      <input className="industryFollowupSearch" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find student by name, admission number or workplace…"/>\n      <select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="all">All follow-ups</option><option value="due">Due / overdue</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option><option value="unreachable">Unreachable</option><option value="cancelled">Cancelled</option>
       </select>
     </div>
