@@ -385,7 +385,7 @@ export function StudentCompliancePage() {
           <div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div>
           <div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div>
           <div><small>APPROVED LOGBOOKS</small><b>{approvedLogs}</b></div>
-          <div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div>
+          <div><small>ILO ASSESSMENTS</small><b>{assessments.length}</b></div>
         </div>
         <h3 className="complianceSubhead">Daily logbook history</h3>
         <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Workplace supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Workplace supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate workplace supervisor QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
