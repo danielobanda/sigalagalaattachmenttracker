@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       .not("institution_verified_at", "is", null)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
-      return NextResponse.json({ error: "Your designated industrial supervisor's contact must be verified by the Attachment Office before generating a QR code." }, { status: 409 });
+      return NextResponse.json({ error: "Your workplace supervisor's contact must be verified by the ILO / Attachment Office before generating a QR code." }, { status: 409 });
     }
 
     const token = randomBytes(32).toString("base64url");
