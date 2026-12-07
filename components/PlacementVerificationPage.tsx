@@ -61,7 +61,7 @@ export function PlacementVerificationPage() {
       .select("id,status,start_date,end_date,students(full_name,admission_number,course),organizations(name,physical_address)")
       .order("created_at", { ascending: false });
     if (error) {
-      setNotice("Placement records could not be loaded. Check administrator permissions.");
+      setNotice("Placement records could not be loaded. Check that your ILO account has placement verification access.");
       setRows([]);
       setLoading(false);
       return;
@@ -73,7 +73,7 @@ export function PlacementVerificationPage() {
           .in("placement_id", ids).order("created_at", { ascending: false })
       : { data: [], error: null };
     if (confirmationError) {
-      setNotice("Supervisor submissions could not be loaded. Check administrator permissions.");
+      setNotice("Supervisor submissions could not be loaded. Check that your ILO account has placement verification access.");
       setRows([]);
       setLoading(false);
       return;
@@ -156,7 +156,7 @@ export function PlacementVerificationPage() {
   return (
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:18}}>
-        <div><h1>Placement Verification</h1><p>Document the employer contact and verify student-submitted attachment placements.</p></div>
+        <div><h1>ILO Placement Verification</h1><p>As the college-based Industrial Liaison Officer, contact employers, document the verification and approve student-submitted attachment placements.</p></div>
         <button className="primary" onClick={() => void load()} disabled={loading}>Refresh</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:18}}>
@@ -206,7 +206,7 @@ export function PlacementVerificationPage() {
       })}
       <section className="panel" style={{marginTop:20}}>
         <h2>Recent employer verification history</h2>
-        <p>Latest 100 recorded decisions. This history is visible only to active administrators.</p>
+        <p>Latest 100 recorded decisions. This history is available to active ILO and administrator accounts.</p>
         {auditRows.length === 0 ? <p>No verification decisions have been recorded yet.</p> : (
           <div style={{display:"grid",gap:12}}>
             {auditRows.map(record => (

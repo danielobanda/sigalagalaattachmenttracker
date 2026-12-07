@@ -37,7 +37,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
       .not("institution_verified_at", "is", null)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
-      return NextResponse.json({ error: "The workplace supervisor contact has not been verified by the institution." }, { status: 409 });
+      return NextResponse.json({ error: "The workplace supervisor contact has not been verified by the ILO / Attachment Office." }, { status: 409 });
     }
 
     const [{ data: student }, { data: placement }] = await Promise.all([
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       .not("institution_verified_at", "is", null)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
-      return NextResponse.json({ error: "The institution-verified supervisor contact is unavailable." }, { status: 409 });
+      return NextResponse.json({ error: "The ILO-verified workplace supervisor contact is unavailable." }, { status: 409 });
     }
     const normalizePhone = (value: string) => {
       const digits = value.replace(/\D/g, "");
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const suppliedPhone = typeof body.phone === "string" ? normalizePhone(body.phone) : "";
     const registeredPhone = normalizePhone(confirmation.company_contact_phone);
     if (!suppliedPhone || !registeredPhone || suppliedPhone !== registeredPhone) {
-      return NextResponse.json({ error: "The phone number does not match the supervisor contact verified by the college." }, { status: 403 });
+      return NextResponse.json({ error: "The phone number does not match the workplace supervisor contact verified by the ILO." }, { status: 403 });
     }
     const { data, error } = await admin.rpc("complete_supervisor_qr_verification", {
       p_token_hash: tokenHash,

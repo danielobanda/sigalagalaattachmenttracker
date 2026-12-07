@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
-async function getAuthorizedAdmin(request: NextRequest) {
+async function getAuthorizedIloOrAdmin(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -21,15 +21,15 @@ async function getAuthorizedAdmin(request: NextRequest) {
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: actor, error: actorError } = await admin.from("profiles")
     .select("id,role,is_active").eq("id", auth.user.id).maybeSingle();
-  if (actorError || !actor?.is_active || actor.role !== "admin") {
-    return { response: NextResponse.json({ error: "Only an active Attachment Office administrator can access placement verification." }, { status: 403 }) };
+  if (actorError || !actor?.is_active || !["admin", "industrial_supervisor"].includes(actor.role)) {
+    return { response: NextResponse.json({ error: "Only an active Industrial Liaison Officer (ILO) or administrator can access placement verification." }, { status: 403 }) };
   }
   return { admin, actorId: auth.user.id };
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const authorized = await getAuthorizedAdmin(request);
+    const authorized = await getAuthorizedIloOrAdmin(request);
     if ("response" in authorized) return authorized.response;
     const { data, error } = await authorized.admin.from("placement_verification_audit")
       .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: actor, error: actorError } = await admin.from("profiles")
       .select("id,role,is_active").eq("id", auth.user.id).maybeSingle();
-    if (actorError || !actor?.is_active || actor.role !== "admin") {
-      return NextResponse.json({ error: "Only an active Attachment Office administrator can verify placements." }, { status: 403 });
+    if (actorError || !actor?.is_active || !["admin", "industrial_supervisor"].includes(actor.role)) {
+      return NextResponse.json({ error: "Only an active Industrial Liaison Officer (ILO) or administrator can verify placements." }, { status: 403 });
     }
 
     const body = await request.json();
