@@ -133,7 +133,7 @@ export function PlacementVerificationPage() {
           decision,
           contactMethod: form.method,
           contactOutcome: form.outcome,
-          contactedAt: form.contactedAt,
+          contactedAt: new Date(form.contactedAt).toISOString(),
           employerContactName: form.contactName,
           employerContactPhone: form.contactPhone,
           notes: form.notes,
