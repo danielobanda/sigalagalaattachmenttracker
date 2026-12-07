@@ -66,7 +66,6 @@ export function StudentCompliancePage() {
   const [assessmentComment, setAssessmentComment] = useState("");
   const [qrCodes, setQrCodes] = useState<Record<string, { url: string; image: string; expiresAt: string }>>({});
   const [qrBusyId, setQrBusyId] = useState("");
-  const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -415,7 +414,7 @@ export function StudentCompliancePage() {
       </section>
       <section className="panel">
         <div className="panelTitle"><div><b>Placement confirmations</b><small>Review submitted supervisor details here. Final employer verification and approval are completed by the Attachment Office in the auditable verification queue.</small></div></div>
-        {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <div className="placementVerifyActions"><input aria-label="Institutional verification note" value={verificationNotes[c.id] || ""} onChange={e => setVerificationNotes({...verificationNotes,[c.id]:e.target.value})} placeholder="Supervisor details submitted by the student"/><span className="pill">Attachment Office review required</span></div>}</div>)}
+        {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <span className="pill">Attachment Office review required</span>}</div>)}
         {!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}
       </section>
     </>}
