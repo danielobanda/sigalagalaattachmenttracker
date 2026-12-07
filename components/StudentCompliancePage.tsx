@@ -66,7 +66,6 @@ export function StudentCompliancePage() {
   const [assessmentComment, setAssessmentComment] = useState("");
   const [qrCodes, setQrCodes] = useState<Record<string, { url: string; image: string; expiresAt: string }>>({});
   const [qrBusyId, setQrBusyId] = useState("");
-  const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -158,6 +157,8 @@ export function StudentCompliancePage() {
 
   async function uploadWorkPhoto() {
     if (!workPhoto || !student || !user) { setNotice("Take or choose a photo of the work you completed."); return; }
+    const placementVerified = !!placement && confirmations.some(c => c.placement_id === placement.id && !!c.institution_verified_at);
+    if (!placementVerified) { setNotice("Work photo evidence can be submitted after the Attachment Office verifies your placement."); return; }
     if (!["image/jpeg", "image/png", "image/webp"].includes(workPhoto.type)) {
       setNotice("Work evidence must be a JPG, PNG or WebP image."); return;
     }
@@ -190,6 +191,8 @@ export function StudentCompliancePage() {
   }
 
   async function submitLogbook() {
+    const placementVerified = !!placement && confirmations.some(c => c.placement_id === placement.id && !!c.institution_verified_at);
+    if (!placementVerified) { setNotice("Daily logbook submission is available after the Attachment Office verifies your placement."); return; }
     if (!student || !tasks.trim() || !reflection.trim()) { setNotice("Complete the work performed and learning reflection fields."); return; }
     const numericHours = Number(hours);
     if (!Number.isFinite(numericHours) || numericHours <= 0 || numericHours > 24) { setNotice("Enter hours between 0 and 24."); return; }
@@ -254,23 +257,6 @@ export function StudentCompliancePage() {
     finally { setBusy(false); }
   }
 
-  async function verifyPlacement(c: Row) {
-    if (!user || !["admin", "hod"].includes(user.role)) return;
-    if (!c.company_contact_name || !c.company_contact_phone) { setNotice("A supervisor name and mobile number are required before institutional verification."); return; }
-    if ((verificationNotes[c.id] || "").trim().length < 10) { setNotice("Record how the college independently confirmed this supervisor contact before verifying the placement."); return; }
-    setBusy(true);
-    try {
-      const db: any = createClient();
-      const { error } = await db.from("student_placement_confirmations").update({
-        institution_verified_at: new Date().toISOString(), verified_by: user.id,
-        verification_comment: verificationNotes[c.id].trim()
-      }).eq("id", c.id);
-      if (error) throw error;
-      setNotice("Placement confirmation marked as verified."); await load();
-    } catch (e: any) { setNotice("Placement verification failed: " + e.message); }
-    finally { setBusy(false); }
-  }
-
   async function submitAssessment() {
     if (!user || !placement || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
     const score = Number(assessmentScore);
@@ -301,79 +287,136 @@ export function StudentCompliancePage() {
   const activeConfirmation = confirmations.find(c => c.placement_id === placement?.id);
   const confirmed = !!activeConfirmation?.institution_verified_at;
   const attendedDays = new Set(checks.map(c => new Date(c.checked_in_at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }))).size;
+  const approvedLogs = logs.filter(l => l.status === "approved").length;
+  const placementReady = !!placement && confirmed;
+  const documentsReady = documents.length > 0;
+  const logbookReady = logs.length > 0;
   return <section className="compliancePage">
-
-    <div className="pageHeading"><div><h1>Student Attachment Compliance</h1><p>Placement evidence, daily learning, attendance and supervisor assessment records.</p></div><button className="smallAction" onClick={() => void load()}><RefreshCw size={14}/> Refresh</button></div>
+    <div className="pageHeading">
+      <div><h1>Attachment Compliance</h1><p>Complete each step below to keep your workplace attachment record up to date.</p></div>
+      <button className="smallAction" onClick={() => void load()}><RefreshCw size={14}/> Refresh</button>
+    </div>
     {notice && <div className="complianceNotice" role="status">{notice}</div>}
     {isStudent && student && <>
       <div className="statGrid">
         <div className="metric"><span>Placement status</span><div><b>{placement?.status || "Not placed"}</b><i><MapPin/></i></div></div>
         <div className="metric"><span>Attendance days</span><div><b>{attendedDays}</b><i><ClipboardCheck/></i></div></div>
         <div className="metric"><span>Documents submitted</span><div><b>{documents.length}</b><i><FileUp/></i></div></div>
-        <div className="metric"><span>Approved logbooks</span><div><b>{logs.filter(l => l.status === "approved").length}</b><i><ShieldCheck/></i></div></div>
+        <div className="metric"><span>Approved logbooks</span><div><b>{approvedLogs}</b><i><ShieldCheck/></i></div></div>
       </div>
+
       <section className="panel">
-        <div className="panelTitle"><div><b>Placement verification</b><small>Confirm your registered workplace and provide a company contact for institutional follow-up.</small></div></div>
-        {placement ? <><div className="complianceDetails"><div><small>WORKPLACE</small><b>{placement.organizations?.name || "Not recorded"}</b></div><div><small>LOCATION</small><b>{placement.organizations?.physical_address || "Not recorded"}</b></div><div><small>ATTACHMENT PERIOD</small><b>{placement.start_date || "Start pending"} – {placement.end_date || "End pending"}</b></div><div><small>VERIFICATION</small><b>{activeConfirmation?.institution_verified_at ? "Verified by institution" : activeConfirmation ? "Awaiting college verification" : "Awaiting student confirmation"}</b></div><div><small>REGISTERED SUPERVISOR</small><b>{activeConfirmation?.company_contact_name || "Not submitted"}</b></div><div><small>SUPERVISOR PHONE</small><b>{activeConfirmation?.company_contact_phone || "Not submitted"}</b></div></div>
-          {!confirmed && <div className="complianceForm"><label>Workplace supervisor full name<input required value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Workplace supervisor"/></label><label>Contact email<input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="supervisor@company.co.ke"/></label><label>Supervisor mobile number<input required value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+254…"/></label><button className="primary" disabled={busy || contactName.trim().length < 2 || contactPhone.trim().length < 9} onClick={() => void confirmPlacement()}>Submit supervisor details for college verification</button></div>}
-        </> : <p className="empty">No workplace placement is linked to your student record yet. Contact the Attachment Office.</p>}
+        <div className="panelTitle"><div><b>Your attachment checklist</b><small>Follow these steps in order. Your progress updates when records are saved and verified.</small></div></div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10}}>
+          <div className="compactRow"><div><b>{placementReady ? "1. Placement verified" : "1. Confirm placement"}</b><small>{placementReady ? "College verification complete" : "Waiting for college verification"}</small></div><span className="pill">{placementReady ? "Complete" : "Pending"}</span></div>
+          <div className="compactRow"><div><b>{documentsReady ? "2. Documents uploaded" : "2. Upload documents"}</b><small>{documents.length} supporting document(s)</small></div><span className="pill">{documentsReady ? "Started" : "Pending"}</span></div>
+          <div className="compactRow"><div><b>{logbookReady ? "3. Daily logbook started" : "3. Submit daily logbook"}</b><small>{logs.length} entries submitted</small></div><span className="pill">{logbookReady ? "Started" : "Pending"}</span></div>
+          <div className="compactRow"><div><b>4. Supervisor review</b><small>{approvedLogs} logbook(s) approved</small></div><span className="pill">{approvedLogs ? "In progress" : "Pending"}</span></div>
+        </div>
       </section>
+
+      <section className="panel">
+        <div className="panelTitle"><div><b>Step 1 · Workplace and supervisor confirmation</b><small>Check the workplace details, then submit your supervisor's contact for the college to verify.</small></div><span className="pill">{confirmed ? "Verified" : "Awaiting verification"}</span></div>
+        {placement ? <>
+          <div className="complianceDetails">
+            <div><small>WORKPLACE</small><b>{placement.organizations?.name || "Not recorded"}</b></div>
+            <div><small>LOCATION</small><b>{placement.organizations?.physical_address || "Not recorded"}</b></div>
+            <div><small>ATTACHMENT PERIOD</small><b>{placement.start_date || "Start pending"} – {placement.end_date || "End pending"}</b></div>
+            <div><small>PLACEMENT STATUS</small><b>{placement.status || "Pending"}</b></div>
+            <div><small>REGISTERED SUPERVISOR</small><b>{activeConfirmation?.company_contact_name || "Not submitted"}</b></div>
+            <div><small>SUPERVISOR PHONE</small><b>{activeConfirmation?.company_contact_phone || "Not submitted"}</b></div>
+          </div>
+          {!confirmed ? <>
+            <h3 className="complianceSubhead">Supervisor contact details</h3>
+            <p className="complianceHint">Enter the person responsible for supervising you at work. The Attachment Office will independently contact the employer before approving your placement.</p>
+            <div className="complianceForm">
+              <label>Workplace supervisor full name<input required value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Full name of your supervisor"/></label>
+              <label>Supervisor work email (if available)<input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="name@company.co.ke"/></label>
+              <label>Supervisor mobile number<input required type="tel" value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+254…"/></label>
+            </div>
+            <button className="primary" disabled={busy || contactName.trim().length < 2 || contactPhone.trim().length < 9} onClick={() => void confirmPlacement()}>Submit supervisor details for college verification</button>
+          </> : <p className="complianceNotice">Your workplace and supervisor details have been verified by the institution.</p>}
+        </> : <p className="empty">No workplace placement is linked to your student record yet. Submit your placement through Attachment Placement or contact the Attachment Office.</p>}
+      </section>
+
       <div className="twoCol">
-        <section className="panel">
-          <div className="panelTitle"><div><b>Upload attachment documents</b><small>PDF or image · maximum 10 MB per file · stored privately</small></div></div>
+        <details className="panel">
+          <summary className="panelTitle"><div><b>Step 2 · Supporting documents</b><small>Upload your introduction letter, placement letter and other required documents.</small></div></summary>
           <label className="complianceField">Document type<select value={docType} onChange={e => setDocType(e.target.value)}>{DOCUMENT_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
           <label className="complianceField">Choose file<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)}/></label>
           {file && <p className="complianceHint">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>}
+          <p className="complianceHint">PDF or image · maximum 10 MB per file · stored privately</p>
           <button className="primary" disabled={busy || !file} onClick={() => void uploadDocument()}><UploadCloud size={15}/> Upload document</button>
           <div className="complianceList">{documents.filter(d => d.document_type !== "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{d.document_type || "Supporting document"} · {new Date(d.created_at).toLocaleDateString("en-KE")}</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View</button></div>)}{!documents.some(d => d.document_type !== "Work evidence photo") && <p className="empty">No supporting documents uploaded yet.</p>}</div>
-        </section>
-        <section className="panel">
-          <div className="panelTitle"><div><b>Photo evidence of work completed</b><small>Take a fresh photo using your phone camera, or choose an existing work photo. JPG, PNG or WebP · maximum 8 MB.</small></div></div>
+        </details>
+        <details className="panel">
+          <summary className="panelTitle"><div><b>Step 3 · Photo evidence of your work</b><small>Attach real photos of tasks you completed during attachment.</small></div></summary>
+          <p className="complianceHint">Use your phone camera to take a fresh photo, or choose an existing work photo. JPG, PNG or WebP · maximum 8 MB.</p>
           <label className="complianceField">Take / choose work photo<input type="file" accept="image/*" capture="environment" onChange={e => setWorkPhoto(e.target.files?.[0] || null)}/></label>
           {workPhoto && <p className="complianceHint">{workPhoto.name} · {(workPhoto.size / 1024 / 1024).toFixed(2)} MB</p>}
-          {pendingWorkPhotoId && <p className="complianceNotice">Photo uploaded. Submit your daily logbook below to attach this photo to that exact work entry before generating its supervisor QR code.</p>}
-          <button className="primary" disabled={busy || !workPhoto} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
+          {pendingWorkPhotoId && <p className="complianceNotice">Photo uploaded. Submit your daily logbook below to link it to the exact work entry.</p>}
+          <button className="primary" disabled={busy || !workPhoto || !placementReady} onClick={() => void uploadWorkPhoto()}><UploadCloud size={15}/> Upload work photo</button>
+          {!placementReady && <p className="complianceHint">Work photos can be submitted after your workplace is verified by the college.</p>}
           <h3 className="complianceSubhead">Submitted work photos</h3>
           <div className="complianceList">{documents.filter(d => d.document_type === "Work evidence photo").map(d => <div className="compactRow" key={d.id}><div><b>{d.original_name}</b><small>{new Date(d.created_at).toLocaleDateString("en-KE")} · awaiting review</small></div><button className="smallAction" onClick={() => void openDocument(d)}>View photo</button></div>)}{!documents.some(d => d.document_type === "Work evidence photo") && <p className="empty">No work evidence photos uploaded yet.</p>}</div>
-        </section>
-        <section className="panel">
-          <div className="panelTitle"><div><b>Daily structured logbook</b><small>Record work performed, learning outcomes, tools and time spent.</small></div></div>
-          <label className="complianceField">Work performed<textarea value={tasks} onChange={e => setTasks(e.target.value)} rows={3} placeholder="Describe the tasks completed today…"/></label>
-          <label className="complianceField">Learning reflection<textarea value={reflection} onChange={e => setReflection(e.target.value)} rows={3} placeholder="What knowledge or skill did you gain?"/></label>
-          <label className="complianceField">Tools / resources used<input value={tools} onChange={e => setTools(e.target.value)} placeholder="Software, tools, equipment…"/></label>
-          <label className="complianceField">Challenges encountered<input value={challenges} onChange={e => setChallenges(e.target.value)} placeholder="Describe any challenge (optional)"/></label>
-          <div className="complianceForm"><label>Skill area<select value={skill} onChange={e => setSkill(e.target.value)}>{availableSkills.map(s => <option key={s}>{s}</option>)}</select></label><label>Hours worked<input type="number" min="0.5" max="24" step="0.5" value={hours} onChange={e => setHours(e.target.value)}/></label></div>
-          <button className="primary" disabled={busy} onClick={() => void submitLogbook()}>Submit daily logbook</button>
-        </section>
+        </details>
       </div>
+
       <section className="panel">
-        <div className="panelTitle"><div><b>Attendance and assessment summary</b><small>Based on check-ins and assessment records saved in the system.</small></div><button className="primary" onClick={() => window.print()}><Printer size={14}/> Print compliance report</button></div>
-        <div className="complianceDetails"><div><small>CHECK-INS</small><b>{checks.length}</b></div><div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div><div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div><div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div></div>
-        <h3 className="complianceSubhead">Logbook history</h3>
+        <div className="panelTitle"><div><b>Step 4 · Daily learning logbook</b><small>Submit one honest entry for each working day. Record tasks, skills learned and time spent.</small></div></div>
+        <label className="complianceField">Work performed<textarea value={tasks} onChange={e => setTasks(e.target.value)} rows={3} placeholder="Describe the tasks completed today…"/></label>
+        <label className="complianceField">Learning reflection<textarea value={reflection} onChange={e => setReflection(e.target.value)} rows={3} placeholder="What knowledge or skill did you gain?"/></label>
+        <div className="complianceForm">
+          <label>Tools / resources used<input value={tools} onChange={e => setTools(e.target.value)} placeholder="Software, tools, equipment…"/></label>
+          <label>Challenges encountered<input value={challenges} onChange={e => setChallenges(e.target.value)} placeholder="Optional — describe any challenge"/></label>
+          <label>Skill area<select value={skill} onChange={e => setSkill(e.target.value)}>{availableSkills.map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Hours worked<input type="number" min="0.5" max="24" step="0.5" value={hours} onChange={e => setHours(e.target.value)}/></label>
+        </div>
+        <button className="primary" disabled={busy || !tasks.trim() || !reflection.trim() || !placementReady} onClick={() => void submitLogbook()}>Submit daily logbook</button>
+        {!placementReady && <p className="complianceHint">Logbook submission becomes available after your placement is verified by the college.</p>}
+      </section>
+
+      <section className="panel">
+        <div className="panelTitle"><div><b>Step 5 · Attendance, logbook and assessment record</b><small>Your totals are calculated from records saved in the portal. Use this report when following up with the Attachment Office.</small></div><button className="primary" onClick={() => window.print()}><Printer size={14}/> Print report</button></div>
+        <div className="complianceDetails">
+          <div><small>CHECK-INS</small><b>{checks.length}</b></div>
+          <div><small>UNIQUE ATTENDANCE DAYS</small><b>{attendedDays}</b></div>
+          <div><small>LOGBOOKS SUBMITTED</small><b>{logs.length}</b></div>
+          <div><small>APPROVED LOGBOOKS</small><b>{approvedLogs}</b></div>
+          <div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div>
+        </div>
+        <h3 className="complianceSubhead">Daily logbook history</h3>
         <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
         <h3 className="complianceSubhead">Supervisor assessments</h3>
         <div className="tableScroll"><table><thead><tr><th>Assessment</th><th>Score</th><th>Comments</th><th>Date</th></tr></thead><tbody>{assessments.map(a => <tr key={a.id}><td>{a.assessment_type}</td><td>{a.score ?? "Pending"}</td><td>{a.comments || "—"}</td><td>{a.assessed_at ? new Date(a.assessed_at).toLocaleDateString("en-KE") : "—"}</td></tr>)}</tbody></table>{!assessments.length && <p className="empty">No supervisor assessments are available yet.</p>}</div>
       </section>
     </>}
-    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Supervisor assessment entry</b><small>Record a formal assessment for a placement assigned to your account.</small></div></div>
-      <label className="complianceField">Select student placement<select value={placement?.id || ""} onChange={async e => {
-        const selected = placementOptions.find(p => p.id === e.target.value) || null;
-        setPlacement(selected);
-        setAssessments([]);
-        if (selected) {
-          const db: any = createClient();
-          const { data, error } = await db.from("assessments").select("*").eq("placement_id", selected.id).order("created_at", { ascending: false });
-          if (error) setNotice("Could not load assessments for this placement: " + error.message);
-          else setAssessments(data || []);
-        }
-      }}><option value="">Choose a student and workplace…</option>{placementOptions.map(p => <option key={p.id} value={p.id}>{p.students?.full_name || "Student"} · {p.students?.admission_number || "No admission number"} · {p.organizations?.name || "No workplace"}</option>)}</select></label>
-      {placement ? <><div className="complianceDetails"><div><small>STUDENT</small><b>{placement.students?.full_name || "Assigned student"}</b></div><div><small>WORKPLACE</small><b>{placement.organizations?.name || "—"}</b></div></div>
-        <div className="complianceForm"><label>Assessment type<select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}><option>Interim assessment</option><option>Final assessment</option><option>Workplace performance</option><option>Professional conduct</option></select></label><label>Score (0–100)<input type="number" min="0" max="100" value={assessmentScore} onChange={e => setAssessmentScore(e.target.value)}/></label></div>
-        <label className="complianceField">Assessment comments<textarea rows={3} value={assessmentComment} onChange={e => setAssessmentComment(e.target.value)} placeholder="Provide evidence-based feedback…"/></label>
-        <button className="primary" disabled={busy} onClick={() => void submitAssessment()}>Save supervisor assessment</button>
-      </> : <p className="empty">No placement record is available to assess.</p>}
-      <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
-    </section>}
-    {!isStudent && <section className="panel"><div className="panelTitle"><div><b>Placement confirmations awaiting review</b><small>Confirm the company and supervisor details independently before authorising QR-based work approvals and SMS verification.</small></div></div>{confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <div className="placementVerifyActions"><input aria-label="Institutional verification note" value={verificationNotes[c.id] || ""} onChange={e => setVerificationNotes({...verificationNotes,[c.id]:e.target.value})} placeholder="How did the college confirm this supervisor?"/><button className="smallAction success" disabled={busy || !c.company_contact_name || !c.company_contact_phone || (verificationNotes[c.id] || "").trim().length < 10} onClick={() => void verifyPlacement(c)}>Verify placement</button></div>}</div>)}{!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}</section>}
+    {!isStudent && <>
+      <section className="panel">
+        <div className="panelTitle"><div><b>Supervisor assessment entry</b><small>Record a formal assessment for a placement assigned to your account.</small></div></div>
+        <label className="complianceField">Select student placement<select value={placement?.id || ""} onChange={async e => {
+          const selected = placementOptions.find(p => p.id === e.target.value) || null;
+          setPlacement(selected); setAssessments([]);
+          if (selected) {
+            const db: any = createClient();
+            const { data, error } = await db.from("assessments").select("*").eq("placement_id", selected.id).order("created_at", { ascending: false });
+            if (error) setNotice("Could not load assessments for this placement: " + error.message);
+            else setAssessments(data || []);
+          }
+        }}><option value="">Choose a student and workplace…</option>{placementOptions.map(p => <option key={p.id} value={p.id}>{p.students?.full_name || "Student"} · {p.students?.admission_number || "No admission number"} · {p.organizations?.name || "No workplace"}</option>)}</select></label>
+        {placement ? <>
+          <div className="complianceDetails"><div><small>STUDENT</small><b>{placement.students?.full_name || "Assigned student"}</b></div><div><small>WORKPLACE</small><b>{placement.organizations?.name || "—"}</b></div></div>
+          <div className="complianceForm"><label>Assessment type<select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}><option>Interim assessment</option><option>Final assessment</option><option>Workplace performance</option><option>Professional conduct</option></select></label><label>Score (0–100)<input type="number" min="0" max="100" value={assessmentScore} onChange={e => setAssessmentScore(e.target.value)}/></label></div>
+          <label className="complianceField">Assessment comments<textarea rows={3} value={assessmentComment} onChange={e => setAssessmentComment(e.target.value)} placeholder="Provide evidence-based feedback…"/></label>
+          <button className="primary" disabled={busy} onClick={() => void submitAssessment()}>Save supervisor assessment</button>
+        </> : <p className="empty">Select a student placement to view and assess its records.</p>}
+        <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
+      </section>
+      <section className="panel">
+        <div className="panelTitle"><div><b>Placement confirmations</b><small>Review submitted supervisor details here. Final employer verification and approval are completed by the Attachment Office in the auditable verification queue.</small></div></div>
+        {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <span className="pill">Attachment Office review required</span>}</div>)}
+        {!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}
+      </section>
+    </>}
   </section>;
 }
