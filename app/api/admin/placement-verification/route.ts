@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     if (!["confirmed", "not_reached", "details_mismatch", "employer_denied", "pending"].includes(contactOutcome)) {
       return NextResponse.json({ error: "Select the employer contact outcome." }, { status: 400 });
     }
-    if (!contactedAt || Number.isNaN(Date.parse(contactedAt)) || notes.length < 5) {
+    if (!contactedAt || !/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(contactedAt) || Number.isNaN(Date.parse(contactedAt)) || notes.length < 5) {
       return NextResponse.json({ error: "Enter the contact date and a verification note of at least five characters." }, { status: 400 });
     }
     if (decision === "approve" && contactOutcome !== "confirmed") {
