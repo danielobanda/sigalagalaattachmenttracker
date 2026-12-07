@@ -258,23 +258,6 @@ export function StudentCompliancePage() {
     finally { setBusy(false); }
   }
 
-  async function verifyPlacement(c: Row) {
-    if (!user || !["admin", "hod"].includes(user.role)) return;
-    if (!c.company_contact_name || !c.company_contact_phone) { setNotice("A supervisor name and mobile number are required before institutional verification."); return; }
-    if ((verificationNotes[c.id] || "").trim().length < 10) { setNotice("Record how the college independently confirmed this supervisor contact before verifying the placement."); return; }
-    setBusy(true);
-    try {
-      const db: any = createClient();
-      const { error } = await db.from("student_placement_confirmations").update({
-        institution_verified_at: new Date().toISOString(), verified_by: user.id,
-        verification_comment: verificationNotes[c.id].trim()
-      }).eq("id", c.id);
-      if (error) throw error;
-      setNotice("Placement confirmation marked as verified."); await load();
-    } catch (e: any) { setNotice("Placement verification failed: " + e.message); }
-    finally { setBusy(false); }
-  }
-
   async function submitAssessment() {
     if (!user || !placement || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
     const score = Number(assessmentScore);
@@ -431,8 +414,8 @@ export function StudentCompliancePage() {
         <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
       </section>
       <section className="panel">
-        <div className="panelTitle"><div><b>Placement confirmations awaiting review</b><small>Independently contact the employer before verifying the student’s workplace and supervisor details.</small></div></div>
-        {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <div className="placementVerifyActions"><input aria-label="Institutional verification note" value={verificationNotes[c.id] || ""} onChange={e => setVerificationNotes({...verificationNotes,[c.id]:e.target.value})} placeholder="How did the college independently confirm this supervisor?"/><button className="smallAction success" disabled={busy || !c.company_contact_name || !c.company_contact_phone || (verificationNotes[c.id] || "").trim().length < 10} onClick={() => void verifyPlacement(c)}>Verify placement</button></div>}</div>)}
+        <div className="panelTitle"><div><b>Placement confirmations</b><small>Review submitted supervisor details here. Final employer verification and approval are completed by the Attachment Office in the auditable verification queue.</small></div></div>
+        {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <div className="placementVerifyActions"><input aria-label="Institutional verification note" value={verificationNotes[c.id] || ""} onChange={e => setVerificationNotes({...verificationNotes,[c.id]:e.target.value})} placeholder="Supervisor details submitted by the student"/><span className="pill">Attachment Office review required</span></div>}</div>)}
         {!confirmations.length && <p className="empty">No student placement confirmations have been submitted.</p>}
       </section>
     </>}
