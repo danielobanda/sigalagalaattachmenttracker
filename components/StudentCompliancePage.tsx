@@ -213,7 +213,7 @@ export function StudentCompliancePage() {
         setPendingWorkPhotoId(null);
       }
       setTasks(""); setReflection(""); setTools(""); setChallenges("");
-      setNotice("Structured daily logbook submitted for supervisor review."); await load();
+      setNotice("Daily logbook submitted for industrial supervisor review."); await load();
     } catch (e: any) { setNotice("Logbook submission failed: " + e.message); }
     finally { setBusy(false); }
   }
@@ -229,7 +229,7 @@ export function StudentCompliancePage() {
       if (!response.ok) throw new Error(result.error || "Could not generate the supervisor QR code.");
       const image = await QRCode.toDataURL(result.url, { width: 240, margin: 2, errorCorrectionLevel: "H" });
       setQrCodes(current => ({ ...current, [entryId]: { url: result.url, image, expiresAt: result.expiresAt } }));
-      setNotice("Supervisor QR code generated. Show it to your workplace supervisor to scan and review this entry.");
+      setNotice("Industrial supervisor QR code generated. Show it to your designated industrial supervisor at the workplace to scan and review this entry.");
     } catch (e: any) {
       setNotice(e.message || "Unable to generate the supervisor QR code.");
     } finally { setQrBusyId(""); }
@@ -258,7 +258,7 @@ export function StudentCompliancePage() {
   }
 
   async function submitAssessment() {
-    if (!user || !placement || !["admin", "hod", "supervisor", "industrial_supervisor"].includes(user.role)) return;
+    if (!user || !placement || !["supervisor", "industrial_supervisor"].includes(user.role)) return;
     const score = Number(assessmentScore);
     if (!Number.isFinite(score) || score < 0 || score > 100) { setNotice("Assessment score must be between 0 and 100."); return; }
     setBusy(true);
@@ -269,7 +269,7 @@ export function StudentCompliancePage() {
         score, comments: assessmentComment.trim() || null, assessed_at: new Date().toISOString()
       });
       if (error) throw error;
-      setAssessmentComment(""); setNotice("Supervisor assessment recorded."); await load();
+      setAssessmentComment(""); setNotice("Industrial supervisor assessment recorded."); await load();
     } catch (e: any) { setNotice("Assessment could not be saved: " + e.message); }
     finally { setBusy(false); }
   }
@@ -283,6 +283,8 @@ export function StudentCompliancePage() {
 
   if (loading) return <div className="loading">Loading attachment compliance records…</div>;
   const isStudent = user?.role === "student";
+  // `supervisor` is retained as a legacy role; new workplace assessor accounts should use `industrial_supervisor`.
+  const canIndustrialSupervisorAssess = ["industrial_supervisor", "supervisor"].includes(String(user?.role || ""));
   const availableSkills = getSkillsForCourse(student?.course || "");
   const activeConfirmation = confirmations.find(c => c.placement_id === placement?.id);
   const confirmed = !!activeConfirmation?.institution_verified_at;
@@ -386,14 +388,14 @@ export function StudentCompliancePage() {
           <div><small>SUPERVISOR ASSESSMENTS</small><b>{assessments.length}</b></div>
         </div>
         <h3 className="complianceSubhead">Daily logbook history</h3>
-        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
-        <h3 className="complianceSubhead">Supervisor assessments</h3>
+        <div className="tableScroll"><table><thead><tr><th>Date</th><th>Tasks</th><th>Skills</th><th>Hours</th><th>Learning reflection</th><th>Status</th><th>Reviewer comment</th><th>Industrial supervisor QR</th></tr></thead><tbody>{logs.map(l => <tr key={l.id}><td>{l.entry_date}</td><td>{l.tasks}</td><td>{(l.skills || []).join(", ")}</td><td>{l.hours_worked ?? "—"}</td><td>{l.learning_reflection || "—"}</td><td>{l.status}</td><td>{l.reviewer_comment || "—"}</td><td><div className="studentQrCell">{qrCodes[l.id] ? <><img src={qrCodes[l.id].image} alt="Industrial supervisor verification QR code"/><small>Expires {new Date(qrCodes[l.id].expiresAt).toLocaleString("en-KE")}</small><button className="smallAction" onClick={() => void navigator.clipboard.writeText(qrCodes[l.id].url)}>Copy link</button></> : <button className="smallAction" disabled={busy || qrBusyId===l.id || !["submitted","pending"].includes(String(l.status).toLowerCase())} onClick={() => void generateSupervisorQr(l.id)}>{qrBusyId===l.id ? "Generating…" : "Generate industrial supervisor QR"}</button>}</div></td></tr>)}</tbody></table>{!logs.length && <p className="empty">No logbook entries have been submitted.</p>}</div>
+        <h3 className="complianceSubhead">Industrial supervisor assessments</h3>
         <div className="tableScroll"><table><thead><tr><th>Assessment</th><th>Score</th><th>Comments</th><th>Date</th></tr></thead><tbody>{assessments.map(a => <tr key={a.id}><td>{a.assessment_type}</td><td>{a.score ?? "Pending"}</td><td>{a.comments || "—"}</td><td>{a.assessed_at ? new Date(a.assessed_at).toLocaleDateString("en-KE") : "—"}</td></tr>)}</tbody></table>{!assessments.length && <p className="empty">No supervisor assessments are available yet.</p>}</div>
       </section>
     </>}
     {!isStudent && <>
-      <section className="panel">
-        <div className="panelTitle"><div><b>Supervisor assessment entry</b><small>Record a formal assessment for a placement assigned to your account.</small></div></div>
+      {canIndustrialSupervisorAssess && <section className="panel">
+        <div className="panelTitle"><div><b>Industrial supervisor assessment</b><small>Only the student's designated industrial supervisor should record workplace performance, conduct and skills assessments.</small></div></div>
         <label className="complianceField">Select student placement<select value={placement?.id || ""} onChange={async e => {
           const selected = placementOptions.find(p => p.id === e.target.value) || null;
           setPlacement(selected); setAssessments([]);
@@ -408,10 +410,10 @@ export function StudentCompliancePage() {
           <div className="complianceDetails"><div><small>STUDENT</small><b>{placement.students?.full_name || "Assigned student"}</b></div><div><small>WORKPLACE</small><b>{placement.organizations?.name || "—"}</b></div></div>
           <div className="complianceForm"><label>Assessment type<select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}><option>Interim assessment</option><option>Final assessment</option><option>Workplace performance</option><option>Professional conduct</option></select></label><label>Score (0–100)<input type="number" min="0" max="100" value={assessmentScore} onChange={e => setAssessmentScore(e.target.value)}/></label></div>
           <label className="complianceField">Assessment comments<textarea rows={3} value={assessmentComment} onChange={e => setAssessmentComment(e.target.value)} placeholder="Provide evidence-based feedback…"/></label>
-          <button className="primary" disabled={busy} onClick={() => void submitAssessment()}>Save supervisor assessment</button>
+          <button className="primary" disabled={busy} onClick={() => void submitAssessment()}>Save industrial supervisor assessment</button>
         </> : <p className="empty">Select a student placement to view and assess its records.</p>}
         <h3 className="complianceSubhead">Recent assessments</h3>{assessments.map(a => <div className="compactRow" key={a.id}><div><b>{a.assessment_type} · {a.score ?? "Pending"}</b><small>{a.comments || "No comment"}</small></div></div>)}
-      </section>
+      </section>}
       <section className="panel">
         <div className="panelTitle"><div><b>Placement confirmations</b><small>Review submitted supervisor details here. Final employer verification and approval are completed by the Attachment Office in the auditable verification queue.</small></div></div>
         {confirmations.map(c => <div className="compactRow" key={c.id}><div><b>{c.students?.full_name || "Student"} · {c.students?.admission_number || ""}</b><small>{c.placements?.organizations?.name || "Workplace"} · {c.company_contact_name || "No contact name"} · {c.company_contact_phone || "No supervisor phone"} · {c.company_contact_email || "No email"}</small><small>{c.institution_verified_at ? "Verified " + new Date(c.institution_verified_at).toLocaleDateString("en-KE") : "Awaiting institutional verification"}</small>{c.verification_comment && <small>College note: {c.verification_comment}</small>}</div>{!c.institution_verified_at && <span className="pill">Attachment Office review required</span>}</div>)}
