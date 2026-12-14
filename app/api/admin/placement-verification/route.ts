@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
         .select("id,placement_id,company_contact_name,company_contact_phone,institution_verified_at,verification_comment,created_at")
         .order("created_at", { ascending: false }),
       authorized.admin.from("attachment_documents")
-        .select("id,student_id,placement_id,bucket_id,object_path,original_name,mime_type,status,created_at")
+        .select("id,student_id,placement_id,bucket_id,object_path,original_name,mime_type,document_type,status,created_at")
         .order("created_at", { ascending: false }),
       authorized.admin.from("placement_verification_audit")
         .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
         id: doc.id,
         original_name: doc.original_name,
         mime_type: doc.mime_type,
+        document_type: doc.document_type,
         status: doc.status,
         created_at: doc.created_at,
         signedUrl: signed?.signedUrl || null,
@@ -119,10 +120,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A recorded attachment organisation is required before review." }, { status: 409 });
     }
     if (decision === "approve") {
-      const { count, error: docsError } = await authorized.admin.from("attachment_documents")
-        .select("id", { count: "exact", head: true }).eq("placement_id", placementId);
-      if (docsError || !count) {
-        return NextResponse.json({ error: "Supporting placement documents must be uploaded before approval." }, { status: 409 });
+      const { data: docs, error: docsError } = await authorized.admin.from("attachment_documents")
+        .select("id,document_type").eq("placement_id", placementId);
+      if (docsError || !docs?.some((doc: any) => doc.document_type === "Acceptance Letter")) {
+        return NextResponse.json({ error: "The student must upload an Acceptance Letter before the placement can be approved." }, { status: 409 });
       }
     }
     const { data, error } = await authorized.admin.rpc("record_placement_verification", {
