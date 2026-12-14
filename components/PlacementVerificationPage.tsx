@@ -1,204 +1,108 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-type ContactMethod = "phone_call" | "official_email" | "physical_visit" | "official_letter" | "other";
-type ContactOutcome = "confirmed" | "not_reached" | "details_mismatch" | "employer_denied" | "pending";
-type VerificationForm = {
-  method: ContactMethod;
-  outcome: ContactOutcome;
-  contactedAt: string;
-  contactName: string;
-  contactPhone: string;
-  notes: string;
-};
-type AuditRow = {
-  id: string;
-  placement_id: string;
-  decision: "approve" | "reject";
-  contact_method: ContactMethod;
-  contact_outcome: ContactOutcome;
-  contacted_at: string;
-  employer_contact_name: string | null;
-  employer_contact_phone: string | null;
-  notes: string;
-  verified_by: string;
-  created_at: string;
-};
+type DocumentRow = { id:string; original_name:string; mime_type:string; status:string; created_at:string; signedUrl?:string|null };
 type PlacementRow = {
-  id: string;
-  status: string;
-  start_date: string | null;
-  end_date: string | null;
-  students?: { full_name?: string; admission_number?: string; course?: string } | null;
-  organizations?: { name?: string; physical_address?: string } | null;
-  contact?: { id: string; company_contact_name: string | null; company_contact_phone: string | null; institution_verified_at: string | null; verification_comment: string | null } | null;
+  id:string; status:string; start_date:string|null; end_date:string|null; documents:DocumentRow[];
+  students?:{full_name?:string;admission_number?:string;course?:string;academic_year?:string}|null;
+  organizations?:{name?:string;physical_address?:string}|null;
+  contact?:{id:string;company_contact_name:string|null;company_contact_phone:string|null;institution_verified_at:string|null;verification_comment:string|null}|null;
 };
-
-const newForm = (): VerificationForm => ({
-  method: "phone_call",
-  outcome: "pending",
-  contactedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
-  contactName: "",
-  contactPhone: "",
-  notes: "",
-});
-
+type AuditRow = {id:string;placement_id:string;decision:"approve"|"reject";notes:string;verified_by:string;created_at:string};
 export function PlacementVerificationPage() {
-  const [rows, setRows] = useState<PlacementRow[]>([]);
-  const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
-  const [forms, setForms] = useState<Record<string, VerificationForm>>({});
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [rows,setRows]=useState<PlacementRow[]>([]);
+  const [auditRows,setAuditRows]=useState<AuditRow[]>([]);
+  const [notes,setNotes]=useState<Record<string,string>>({});
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState<string|null>(null);
+  const [notice,setNotice]=useState("");
+  const [query,setQuery]=useState("");
+  const [view,setView]=useState<"review"|"approved"|"returned"|"history">("review");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setNotice("");
+  const load=useCallback(async()=>{
+    setLoading(true); setNotice("");
     try {
-      const response = await fetch("/api/admin/placement-verification", { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Placement verification could not be loaded.");
-      const mapped = Array.isArray(result.placements) ? result.placements as PlacementRow[] : [];
-      setRows(mapped);
-      setAuditRows(Array.isArray(result.records) ? result.records as AuditRow[] : []);
-      setForms(current => {
-        const next = { ...current };
-        for (const row of mapped) if (!next[row.id]) next[row.id] = newForm();
-        return next;
-      });
-    } catch (error: any) {
-      setRows([]);
-      setAuditRows([]);
-      setNotice(error?.message || "Placement verification could not be loaded.");
-    }
-    setLoading(false);
-  }, []);
+      const response=await fetch("/api/admin/placement-verification",{cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Placement register could not be loaded.");
+      setRows(Array.isArray(result.placements)?result.placements:[]);
+      setAuditRows(Array.isArray(result.records)?result.records:[]);
+    } catch(error:any) { setNotice(error?.message||"Unable to load placement register."); }
+    finally { setLoading(false); }
+  },[]);
+  useEffect(()=>{void load();},[load]);
 
-  useEffect(() => { void load(); }, [load]);
+  const counts=useMemo(()=>({
+    review:rows.filter(r=>r.status==="pending").length,
+    returned:rows.filter(r=>r.status==="rejected").length,
+    approved:rows.filter(r=>r.status==="active"||r.status==="completed").length,
+  }),[rows]);
+  const visible=useMemo(()=>{
+    const list=rows.filter(r=>{
+      if(view==="review"&&r.status!=="pending") return false;
+      if(view==="approved"&&!["active","completed"].includes(r.status)) return false;
+      if(view==="returned"&&r.status!=="rejected") return false;
+      const hay=[r.students?.full_name,r.students?.admission_number,r.students?.course,r.organizations?.name].join(" ").toLowerCase();
+      return hay.includes(query.toLowerCase());
+    });
+    return list;
+  },[rows,view,query]);
 
-  function updateForm(id: string, patch: Partial<VerificationForm>) {
-    setForms(current => ({ ...current, [id]: { ...(current[id] || newForm()), ...patch } }));
-  }
-
-  async function decide(row: PlacementRow, decision: "approve" | "reject") {
-    const form = forms[row.id] || newForm();
-    if (!row.contact?.id) {
-      setNotice("Supervisor details have not been submitted for this placement.");
-      return;
-    }
-    if (form.notes.trim().length < 5) {
-      setNotice("Enter a verification note of at least five characters.");
-      return;
-    }
-    if (decision === "approve" && form.outcome !== "confirmed") {
-      setNotice("The employer must confirm the placement before approval.");
-      return;
-    }
-    setBusy(row.id);
-    setNotice("");
+  async function decide(row:PlacementRow,decision:"approve"|"reject") {
+    const note=(notes[row.id]||"").trim();
+    if(!row.contact?.id){setNotice("Student placement submission is incomplete: workplace supervisor details are missing.");return;}
+    if(note.length<5){setNotice("Add a short review note before recording this decision.");return;}
+    if(decision==="approve"&&!row.documents?.length){setNotice("Supporting document evidence is required before approval. Return the record for the student to attach the required stamped document.");return;}
+    setBusy(row.id);setNotice("");
     try {
-      const response = await fetch("/api/admin/placement-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          placementId: row.id,
-          confirmationId: row.contact.id,
-          decision,
-          contactMethod: form.method,
-          contactOutcome: form.outcome,
-          contactedAt: new Date(form.contactedAt).toISOString(),
-          employerContactName: form.contactName,
-          employerContactPhone: form.contactPhone,
-          notes: form.notes,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "The request could not be completed.");
-      setNotice(decision === "approve" ? "Employer confirmation recorded. Placement approved." : "Verification outcome recorded. Placement returned for correction.");
+      const response=await fetch("/api/admin/placement-verification",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({placementId:row.id,confirmationId:row.contact.id,decision,notes:note})});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"The review decision could not be saved.");
+      setNotice(decision==="approve"?"Placement documents reviewed. Placement approved.":"Placement returned to the student with the review note.");
       await load();
-    } catch (error: any) {
-      setNotice(error?.message || "Unable to update placement status.");
-    } finally {
-      setBusy(null);
-    }
+    } catch(error:any){setNotice(error?.message||"Unable to save review decision.");}
+    finally{setBusy(null);}
   }
 
-  const pending = rows.filter(row => row.status === "pending" || row.status === "rejected");
-  const verified = rows.filter(row => row.status === "active");
-
-  return (
-    <div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:18}}>
-        <div><h1>Placement Verification</h1><p>Verify student-submitted placements on behalf of the college Attachment Office. Confirm employer details before approval.</p></div>
-        <button className="primary" onClick={() => void load()} disabled={loading}>Refresh</button>
+  const date=(value:string|null)=>value?new Date(value+"T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"Not recorded";
+  return <main style={{display:"grid",gap:18}}>
+    <header style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap"}}>
+      <div><div style={{fontSize:12,fontWeight:700,letterSpacing:1.2,color:"var(--muted-foreground,#64748b)"}}>ATTACHMENT OFFICE · ILO WORKSPACE</div><h1 style={{margin:"5px 0"}}>Placement Register & Document Review</h1><p style={{margin:0,maxWidth:760,color:"var(--muted-foreground,#64748b)"}}>Review student-submitted placement details and supporting documents. Employer phone calls are not part of this approval workflow.</p></div>
+      <button className="primary" onClick={()=>void load()} disabled={loading}>{loading?"Refreshing…":"Refresh register"}</button>
+    </header>
+    <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:12}}>
+      {([{label:"Awaiting document review",value:counts.review},{label:"Approved placements",value:counts.approved},{label:"Returned for correction",value:counts.returned},{label:"Total placement records",value:rows.length}] as const).map(item=><div className="panel" key={item.label} style={{padding:18}}><div style={{fontSize:12,color:"var(--muted-foreground,#64748b)"}}>{item.label}</div><div style={{fontSize:30,fontWeight:750,marginTop:5}}>{item.value}</div></div>)}
+    </section>
+    {notice&&<div className="panel" role="status" style={{borderLeft:"4px solid #2563eb"}}>{notice}</div>}
+    <section className="panel" style={{padding:16}}>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
+        {([{id:"review",label:"Awaiting review"},{id:"approved",label:"Approved"},{id:"returned",label:"Returned"},{id:"history",label:"Review history"}] as const).map(tab=><button key={tab.id} onClick={()=>setView(tab.id)} className={view===tab.id?"primary":""}>{tab.label}</button>)}
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:18}}>
-        <div className="panel"><small>Awaiting review</small><h2>{rows.filter(r => r.status === "pending").length}</h2></div>
-        <div className="panel"><small>Returned for correction</small><h2>{rows.filter(r => r.status === "rejected").length}</h2></div>
-        <div className="panel"><small>Verified placements</small><h2>{verified.length}</h2></div>
-      </div>
-      {notice && <div className="panel" role="status" style={{marginBottom:12}}>{notice}</div>}
-      {loading ? <section className="panel">Loading placement submissions…</section> : pending.length === 0 ? (
-        <section className="panel"><h3>No placements awaiting review</h3><p>New student submissions will appear here.</p></section>
-      ) : pending.map(row => {
-        const form = forms[row.id] || newForm();
-        return (
-          <section className="panel" key={row.id}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}>
-              <div><h3>{row.students?.full_name || "Student record"}</h3><p>{row.students?.admission_number || "No admission number"} · {row.students?.course || "Course not recorded"}</p></div>
-              <span className="pill">{row.status === "rejected" ? "Returned for correction" : "Pending verification"}</span>
-            </div>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,margin:"16px 0"}}>
-              <div><small>Attachment company</small><p><b>{row.organizations?.name || "Not provided"}</b></p></div>
-              <div><small>Company location</small><p><b>{row.organizations?.physical_address || "Not provided"}</b></p></div>
-              <div><small>Workplace supervisor</small><p><b>{row.contact?.company_contact_name || "Not provided"}</b></p></div>
-              <div><small>Supervisor phone</small><p><b>{row.contact?.company_contact_phone || "Not provided"}</b></p></div>
-              <div><small>Attachment period</small><p><b>{row.start_date || "—"} to {row.end_date || "—"}</b></p></div>
-            </div>
-            {row.contact?.verification_comment && <p className="reviewNote">Previous note: {row.contact.verification_comment}</p>}
-            <h4>ILO verification record</h4>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
-              <label>Contact method<select value={form.method} onChange={e => updateForm(row.id,{method:e.target.value as ContactMethod})}>
-                <option value="phone_call">Official phone call</option><option value="official_email">Official company email</option><option value="physical_visit">Physical workplace visit</option><option value="official_letter">Official letter</option><option value="other">Other verified method</option>
-              </select></label>
-              <label>Contact outcome<select value={form.outcome} onChange={e => updateForm(row.id,{outcome:e.target.value as ContactOutcome})}>
-                <option value="pending">Contact made — awaiting confirmation</option><option value="confirmed">Employer confirmed details</option><option value="not_reached">Employer not reached</option><option value="details_mismatch">Details did not match</option><option value="employer_denied">Employer denied placement</option>
-              </select></label>
-              <label>Date and time contacted<input type="datetime-local" value={form.contactedAt} onChange={e => updateForm(row.id,{contactedAt:e.target.value})}/></label>
-              <label>Name of employer representative<input value={form.contactName} onChange={e => updateForm(row.id,{contactName:e.target.value})} placeholder="Person contacted at the company"/></label>
-              <label>Official contact phone / email<input value={form.contactPhone} onChange={e => updateForm(row.id,{contactPhone:e.target.value})} placeholder="Employer's verified contact detail"/></label>
-            </div>
-            <label style={{display:"block",marginTop:12}}>Verification notes<textarea value={form.notes} onChange={e => updateForm(row.id,{notes:e.target.value})} placeholder="Record who you contacted, the response, and any checks performed." rows={3}/></label>
-            <div className="profileActions">
-              <button className="primary" disabled={busy === row.id || !row.contact?.id || form.outcome !== "confirmed"} onClick={() => void decide(row, "approve")}>{busy === row.id ? "Saving…" : "Approve placement"}</button>
-              <button className="primary" disabled={busy === row.id || !row.contact?.id} onClick={() => void decide(row, "reject")}>Return / record failed verification</button>
-            </div>
-            <p style={{fontSize:13,opacity:.8,marginTop:12}}>Approval is blocked unless the employer outcome is confirmed. Each decision is saved with the contact method, date, outcome, representative and officer's notes. The ILO must independently confirm the workplace details with the employer; do not rely solely on the phone number supplied by the student.</p>
-          </section>
-        );
-      })}
-      <section className="panel" style={{marginTop:20}}>
-        <h2>Recent employer verification history</h2>
-        <p>Latest 100 recorded decisions. This history is visible only to active ILO officers and System Admins.</p>
-        {auditRows.length === 0 ? <p>No verification decisions have been recorded yet.</p> : (
-          <div style={{display:"grid",gap:12}}>
-            {auditRows.map(record => (
-              <article key={record.id} style={{borderTop:"1px solid var(--border, #ddd)",paddingTop:12}}>
-                <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
-                  <b>{record.decision === "approve" ? "Placement approved" : "Placement returned"}</b>
-                  <small>{new Date(record.created_at).toLocaleString()}</small>
-                </div>
-                <p><b>Contact:</b> {record.contact_method.replaceAll("_"," ")} · <b>Outcome:</b> {record.contact_outcome.replaceAll("_"," ")}</p>
-                {record.employer_contact_name && <p><b>Employer representative:</b> {record.employer_contact_name}</p>}
-                {record.employer_contact_phone && <p><b>Official contact detail:</b> {record.employer_contact_phone}</p>}
-                <p><b>Officer notes:</b> {record.notes}</p>
-                <small>Placement reference: {record.placement_id} · Officer account: {record.verified_by}</small>
-              </article>
-            ))}
+      {view!=="history"&&<input aria-label="Search placements" placeholder="Search student, admission number, course or company…" value={query} onChange={e=>setQuery(e.target.value)} style={{width:"100%",maxWidth:520,marginBottom:14}}/>}
+      {loading?<p>Loading placement records…</p>:view==="history"?(
+        auditRows.length===0?<p>No review decisions recorded yet.</p>:<div style={{display:"grid",gap:10}}>{auditRows.map(a=><article key={a.id} style={{padding:"12px 0",borderBottom:"1px solid var(--border,#e2e8f0)"}}><div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b>{a.decision==="approve"?"Placement approved":"Placement returned"}</b><small>{new Date(a.created_at).toLocaleString()}</small></div><p style={{margin:"6px 0"}}>{a.notes}</p><small>Placement reference: {a.placement_id}</small></article>)}</div>
+      ):visible.length===0?<p>No matching placement records in this section.</p>:<div style={{display:"grid",gap:14}}>
+        {visible.map(row=><article key={row.id} style={{border:"1px solid var(--border,#e2e8f0)",borderRadius:12,padding:16,background:"var(--card,transparent)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"flex-start"}}>
+            <div><div style={{fontSize:11,fontWeight:700,letterSpacing:1,color:"var(--muted-foreground,#64748b)"}}>{row.students?.admission_number||"ADMISSION NOT RECORDED"}</div><h3 style={{margin:"4px 0"}}>{row.students?.full_name||"Student record unavailable"}</h3><div style={{color:"var(--muted-foreground,#64748b)"}}>{row.students?.course||"Course not recorded"} · {row.students?.academic_year||"Academic year not recorded"}</div></div>
+            <span className="pill">{row.status==="pending"?"Awaiting review":row.status==="rejected"?"Returned for correction":row.status==="completed"?"Completed":"Approved"}</span>
           </div>
-        )}
-      </section>
-    </div>
-  );
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,margin:"16px 0",padding:"14px 0",borderTop:"1px solid var(--border,#e2e8f0)",borderBottom:"1px solid var(--border,#e2e8f0)"}}>
+            <div><small>Attachment organisation</small><div><b>{row.organizations?.name||"Not provided"}</b></div></div>
+            <div><small>Workplace location</small><div><b>{row.organizations?.physical_address||"Not provided"}</b></div></div>
+            <div><small>Workplace supervisor</small><div><b>{row.contact?.company_contact_name||"Not provided"}</b></div><small>{row.contact?.company_contact_phone||"Contact not provided"}</small></div>
+            <div><small>Three-month attachment period</small><div><b>{date(row.start_date)} – {date(row.end_date)}</b></div></div>
+          </div>
+          <h4 style={{margin:"0 0 9px"}}>Supporting documents & official stamps</h4>
+          {!row.documents?.length?<p style={{fontSize:13,color:"#b45309"}}>No supporting documents have been uploaded. Do not approve until the required evidence is attached.</p>:<div style={{display:"grid",gap:8}}>{row.documents.map(doc=><div key={doc.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:10,borderRadius:8,background:"var(--muted,rgba(148,163,184,.12))"}}><div><b>{doc.original_name}</b><div><small>{doc.status} · Uploaded {new Date(doc.created_at).toLocaleDateString("en-GB")}</small></div></div>{doc.signedUrl?<a href={doc.signedUrl} target="_blank" rel="noreferrer">Open document ↗</a>:<small>Preview unavailable</small>}</div>)}</div>}
+          {row.contact?.verification_comment&&<p style={{fontSize:13,marginTop:10}}>Previous review note: {row.contact.verification_comment}</p>}
+          {row.status==="pending"||row.status==="rejected"?<div style={{marginTop:16}}>
+            <label style={{display:"block",fontWeight:650,marginBottom:6}}>ILO document review notes</label><textarea rows={3} value={notes[row.id]||""} onChange={e=>setNotes(old=>({...old,[row.id]:e.target.value}))} placeholder="Record the documents checked, stamp/signature observations, missing information or correction required…" style={{width:"100%"}}/>
+            <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:10}}><button className="primary" disabled={busy===row.id||!row.documents?.length} onClick={()=>void decide(row,"approve")}>{busy===row.id?"Saving…":"Approve placement"}</button><button disabled={busy===row.id} onClick={()=>void decide(row,"reject")}>Return for correction</button></div>
+          </div>:<div style={{marginTop:12,fontSize:13,color:"var(--muted-foreground,#64748b)"}}>Approved by the Attachment Office. This approval records a document review, not employer contact.</div>}
+        </article>)}
+      </div>}
+    </section>
+  </main>;
 }
