@@ -103,7 +103,7 @@ export function StudentLogbookPage() {
       }
       setEntries(current => [created as Entry, ...current]);
       setPhotos(current => [...uploaded, ...current]);
-      setTask(""); setSkill(""); setReflection(""); setFiles([]); setQr(null);
+      setTask(""); setSkill(""); setReflection(""); setFiles([]);
       setNotice("Daily learning entry submitted" + (uploaded.length ? ` with ${uploaded.length} photo(s).` : "."));
     } catch (error: any) {
       setNotice(error?.message || "Unable to submit this logbook entry.");
