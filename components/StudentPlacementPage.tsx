@@ -6,7 +6,7 @@ import {Building2,CalendarDays,MapPin,ShieldCheck,Upload,FileText,ExternalLink} 
 type Row=Record<string,any>;
 type DocumentRow={id:string;original_name:string;document_type:string;mime_type:string;created_at:string;object_path:string};
 function threeMonthEnd(start:string){
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)) return "";
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(start)) return "";
  const [year,month,day]=start.split("-").map(Number);
  const targetLastDay=new Date(Date.UTC(year,month+3,0)).getUTCDate();
  const target=Date.UTC(year,month-1+3,Math.min(day,targetLastDay));
