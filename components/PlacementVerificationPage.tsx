@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type DocumentRow = { id:string; original_name:string; mime_type:string; status:string; created_at:string; signedUrl?:string|null };
+type DocumentRow = { id:string; original_name:string; mime_type:string; document_type?:string|null; status:string; created_at:string; signedUrl?:string|null };
 type PlacementRow = {
   id:string; status:string; start_date:string|null; end_date:string|null; documents:DocumentRow[];
   students?:{full_name?:string;admission_number?:string;course?:string;academic_year?:string}|null;
@@ -53,7 +53,7 @@ export function PlacementVerificationPage() {
     const note=(notes[row.id]||"").trim();
     if(!row.contact?.id){setNotice("Student placement submission is incomplete: workplace supervisor details are missing.");return;}
     if(note.length<5){setNotice("Add a short review note before recording this decision.");return;}
-    if(decision==="approve"&&!row.documents?.length){setNotice("Supporting document evidence is required before approval. Return the record for the student to attach the required stamped document.");return;}
+    if(decision==="approve"&&!row.documents?.some(doc=>doc.document_type==="Acceptance Letter")){setNotice("The student must upload an Acceptance Letter before the placement can be approved.");return;}
     setBusy(row.id);setNotice("");
     try {
       const response=await fetch("/api/admin/placement-verification",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({placementId:row.id,confirmationId:row.contact.id,decision,notes:note})});
@@ -99,7 +99,7 @@ export function PlacementVerificationPage() {
           {row.contact?.verification_comment&&<p style={{fontSize:13,marginTop:10}}>Previous review note: {row.contact.verification_comment}</p>}
           {row.status==="pending"||row.status==="rejected"?<div style={{marginTop:16}}>
             <label style={{display:"block",fontWeight:650,marginBottom:6}}>ILO document review notes</label><textarea rows={3} value={notes[row.id]||""} onChange={e=>setNotes(old=>({...old,[row.id]:e.target.value}))} placeholder="Record the documents checked, stamp/signature observations, missing information or correction required…" style={{width:"100%"}}/>
-            <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:10}}><button className="primary" disabled={busy===row.id||!row.documents?.length} onClick={()=>void decide(row,"approve")}>{busy===row.id?"Saving…":"Approve placement"}</button><button disabled={busy===row.id} onClick={()=>void decide(row,"reject")}>Return for correction</button></div>
+            <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:10}}><button type="button" className="primary" disabled={busy===row.id} onClick={()=>void decide(row,"approve")}>{busy===row.id?"Saving…":"Approve placement"}</button><button type="button" disabled={busy===row.id} onClick={()=>void decide(row,"reject")}>Return for correction</button></div>
           </div>:<div style={{marginTop:12,fontSize:13,color:"var(--muted-foreground,#64748b)"}}>Approved by the Attachment Office. This approval records a document review, not employer contact.</div>}
         </article>)}
       </div>}
