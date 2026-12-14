@@ -51,8 +51,13 @@ export async function POST(request: NextRequest) {
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const departmentId = typeof body?.departmentId === "string" && body.departmentId ? body.departmentId : null;
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
-    if (!fullName || !username || username.length < 6 || username.length > 80) {
-      return NextResponse.json({ error: "Enter a full name and an identifier of at least 6 characters. The identifier is also the initial password." }, { status: 400 });
+    const initialPassword = typeof body?.initialPassword === "string" ? body.initialPassword : "";
+    const password = username.length >= 6 ? username : initialPassword;
+    if (!fullName || !username || username.length > 80) {
+      return NextResponse.json({ error: "Enter a full name and a valid admission or employee number." }, { status: 400 });
+    }
+    if (password.length < 6) {
+      return NextResponse.json({ error: "This identifier is shorter than 6 characters. Enter an initial password of at least 6 characters; the official identifier will remain unchanged as the username." }, { status: 400 });
     }
     const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
     const { data: existingStudent } = await auth.admin.from("students").select("id,profile_id").eq("admission_number", username).maybeSingle();
@@ -78,7 +83,7 @@ export async function POST(request: NextRequest) {
       // The database auth trigger verifies that this admission number and email
       // match the institution-created student record, then links the profile.
       const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
-        email, password: username, email_confirm: true,
+        email, password, email_confirm: true,
         user_metadata: { username, full_name: fullName },
       });
       if (createError || !created.user) {
@@ -124,9 +129,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Staff provisioning is not ready on the database. Please contact the system administrator." }, { status: 503 });
     }
 
-    const initialPassword = username;
     const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
-      email, password: initialPassword, email_confirm: true,
+      email, password, email_confirm: true,
       user_metadata: { username, full_name: fullName, staff_bootstrap_token: bootstrapToken },
     });
     if (createError || !created.user) {
