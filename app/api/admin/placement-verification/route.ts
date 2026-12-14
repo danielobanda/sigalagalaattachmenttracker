@@ -114,7 +114,8 @@ export async function POST(request: NextRequest) {
     }
     const { data: placement, error: placementError } = await authorized.admin.from("placements")
       .select("id,organizations(name)").eq("id", placementId).maybeSingle();
-    if (placementError || !placement || !placement.organizations?.name?.trim()) {
+    const placementOrganization = Array.isArray(placement?.organizations) ? placement.organizations[0] : placement?.organizations;
+    if (placementError || !placement || !placementOrganization?.name?.trim()) {
       return NextResponse.json({ error: "A recorded attachment organisation is required before review." }, { status: 409 });
     }
     if (decision === "approve") {
