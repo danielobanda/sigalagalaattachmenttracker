@@ -54,7 +54,8 @@ export function StudentPlacementPage(){
   }catch(e:any){setNotice(e.message||"Could not submit placement.")}finally{setBusy(false)}
  }
  async function uploadDocument(){
-  if(!placement?.id){setNotice("Submit your placement details first, then upload the acceptance letter.");return}
+  const studentRecord=student;
+  if(!placement?.id||!studentRecord?.id){setNotice("Submit your placement details first, then upload the acceptance letter.");return}
   if(!file){setNotice("Choose a document to upload.");return}
   const allowed=["application/pdf","image/jpeg","image/png","image/webp"];
   if(!allowed.includes(file.type)){setNotice("Upload a PDF, JPG, PNG or WEBP file.");return}
@@ -66,7 +67,7 @@ export function StudentPlacementPage(){
    const objectPath=auth.user.id+"/"+placement.id+"/"+Date.now()+"-"+safeName;
    const {error:storageError}=await db.storage.from("attachment-documents").upload(objectPath,file,{contentType:file.type,upsert:false});
    if(storageError)throw storageError;
-   const {error:rowError}=await db.from("attachment_documents").insert({student_id:student.id,placement_id:placement.id,uploaded_by:auth.user.id,bucket_id:"attachment-documents",object_path:objectPath,original_name:file.name,mime_type:file.type,size_bytes:file.size,document_type:documentType,status:"submitted"});
+   const {error:rowError}=await db.from("attachment_documents").insert({student_id:studentRecord.id,placement_id:placement.id,uploaded_by:auth.user.id,bucket_id:"attachment-documents",object_path:objectPath,original_name:file.name,mime_type:file.type,size_bytes:file.size,document_type:documentType,status:"submitted"});
    if(rowError){await db.storage.from("attachment-documents").remove([objectPath]);throw rowError}
    setFile(null);const picker=document.getElementById("placement-document-file") as HTMLInputElement|null;if(picker)picker.value="";
    setNotice("Document uploaded successfully.");await load();
