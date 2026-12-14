@@ -4,6 +4,13 @@ import {createClient} from "@/lib/supabase/client";
 import {Building2,CalendarDays,MapPin,ShieldCheck} from "lucide-react";
 
 type Row=Record<string,any>;
+function threeMonthEnd(start:string){
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)) return "";
+ const [year,month,day]=start.split("-").map(Number);
+ const targetLastDay=new Date(Date.UTC(year,month+2,0)).getUTCDate();
+ const target=Date.UTC(year,month-1+3,Math.min(day,targetLastDay));
+ return new Date(target-86400000).toISOString().slice(0,10);
+}
 export function StudentPlacementPage(){
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [student,setStudent]=useState<Row|null>(null),[placement,setPlacement]=useState<Row|null>(null),[verified,setVerified]=useState(false);
@@ -25,7 +32,7 @@ export function StudentPlacementPage(){
  useEffect(()=>{void load()},[]);
  async function submit(){
   if(!company.trim()||!location.trim()||!supervisor.trim()||!phone.trim()||!startDate||!endDate){setNotice("Complete all required placement and supervisor fields.");return}
-  if(endDate<startDate){setNotice("The end date must be after the start date.");return}
+  if(!threeMonthEnd(startDate)){setNotice("Choose a valid attachment start date.");return}
   setBusy(true);setNotice("");
   try{const response=await fetch("/api/student/placement-submission",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company,companyLocation:location,supervisor,supervisorPhone:phone,startDate,endDate})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Placement submission failed.");
@@ -46,8 +53,8 @@ export function StudentPlacementPage(){
     <label>Company location / physical address<input value={location} disabled={verified} onChange={e=>setLocation(e.target.value)} placeholder="Town, street or physical address"/></label>
     <label>Workplace supervisor full name<input value={supervisor} disabled={verified} onChange={e=>setSupervisor(e.target.value)} placeholder="Supervisor's full name"/></label>
     <label>Supervisor phone number<input value={phone} disabled={verified} onChange={e=>setPhone(e.target.value)} placeholder="e.g. 07xx xxx xxx" inputMode="tel"/></label>
-    <label>Attachment start date<input type="date" value={startDate} disabled={verified} onChange={e=>setStartDate(e.target.value)}/></label>
-    <label>Attachment end date<input type="date" value={endDate} min={startDate||undefined} disabled={verified} onChange={e=>setEndDate(e.target.value)}/></label>
+    <label>Attachment start date<input type="date" value={startDate} disabled={verified} onChange={e=>{setStartDate(e.target.value);setEndDate(threeMonthEnd(e.target.value));}}/></label>
+    <label>Calculated attachment end date<input type="date" value={endDate} readOnly disabled/><small>Automatically fixed to exactly three calendar months (inclusive).</small></label>
    </div>
    {!verified&&<button className="primary" disabled={busy} onClick={()=>void submit()}><CalendarDays size={15}/>{busy?"Submitting…":placement?"Update placement submission":"Submit placement for ILO verification"}</button>}
   </section>
