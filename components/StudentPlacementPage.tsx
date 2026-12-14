@@ -45,8 +45,10 @@ export function StudentPlacementPage(){
  }
  useEffect(()=>{void load()},[]);
  async function submit(){
-  if(!company.trim()||!location.trim()||!supervisor.trim()||!phone.trim()||!startDate||!endDate){setNotice("Complete all required placement and supervisor fields.");return}
-  if(!threeMonthEnd(startDate)){setNotice("Choose a valid attachment start date.");return}
+  if(!company.trim()||!location.trim()||!supervisor.trim()||!phone.trim()||!startDate){setNotice("Complete the company, location, supervisor name, supervisor phone number and attachment start date.");return}
+  const calculatedEndDate=threeMonthEnd(startDate);
+  if(!calculatedEndDate){setNotice("Choose a valid attachment start date.");return}
+  if(endDate!==calculatedEndDate)setEndDate(calculatedEndDate);
   setBusy(true);setNotice("");
   try{const response=await fetch("/api/student/placement-submission",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company,companyLocation:location,supervisor,supervisorPhone:phone,startDate,endDate})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Placement submission failed.");
