@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const supervisor = typeof body.supervisor === "string" ? body.supervisor.trim() : "";
     const supervisorPhone = typeof body.supervisorPhone === "string" ? body.supervisorPhone.trim() : "";
     const startDate = typeof body.startDate === "string" ? body.startDate : "";
-    const endDate = typeof body.endDate === "string" ? body.endDate : "";
+    const requestedEndDate = typeof body.endDate === "string" ? body.endDate : "";
     const phoneDigits = supervisorPhone.replace(/\D/g, "");
 
     if (company.length < 2 || company.length > 180 || companyLocation.length < 3 || companyLocation.length > 240) {
@@ -37,9 +37,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter the supervisor’s full name and a valid phone number." }, { status: 400 });
     }
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-    if (!datePattern.test(startDate) || !datePattern.test(endDate) || endDate < startDate) {
-      return NextResponse.json({ error: "Enter valid attachment start and end dates." }, { status: 400 });
+    if (!datePattern.test(startDate) || !Number.isFinite(Date.parse(startDate + "T00:00:00Z")) || new Date(startDate + "T00:00:00Z").toISOString().slice(0,10) !== startDate) {
+      return NextResponse.json({ error: "Enter a valid attachment start date." }, { status: 400 });
     }
+    const [year, month, day] = startDate.split("-").map(Number);
+    const targetLastDay = new Date(Date.UTC(year, month + 2, 0)).getUTCDate();
+    const targetDate = Date.UTC(year, month - 1 + 3, Math.min(day, targetLastDay));
+    const endDate = new Date(targetDate - 86400000).toISOString().slice(0, 10);
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error: profileError } = await admin.from("profiles")
