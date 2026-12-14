@@ -177,7 +177,8 @@ export function StudentLogbookPage() {
   return <div style={s.page}>
     <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record what you did at work, attach photo evidence and request supervisor approval.</p></div></div>
     {notice && <div role="status" style={s.notice}>{notice}<button onClick={() => setNotice("")} style={s.dismiss}><X size={15}/></button></div>}
-    <section style={s.panel}>
+    <nav aria-label="Logbook sections" style={s.quickNav}><a href="#workplace-checkin">Workplace check-in</a><a href="#supervisor-qr">Supervisor QR</a><a href="#learning-calendar">Learning calendar</a><a href="#daily-record">Daily record</a><a href="#submitted-logbooks">Submitted logbooks</a></nav>
+    <section id="workplace-checkin" style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}><MapPin size={19}/> Workplace Check-in</h2><p style={s.muted}>Record your attendance at your attachment workplace using your device location.</p></div><span style={{...s.status,...(checkedInToday?{background:"#dcfce7",color:"#166534"}:{background:"#fff7ed",color:"#9a3412"})}}>{checkedInToday?"Checked in today":"Not checked in"}</span></div>
       <div style={s.checkinBox}>
         <div style={s.checkinIcon}>{checkedInToday?<CheckCircle2 size={25}/>:<Navigation size={25}/>}</div>
@@ -187,17 +188,17 @@ export function StudentLogbookPage() {
       {!placementPeriod&&<p style={s.empty}>Check-in will be enabled after your placement is approved and the attachment period is confirmed.</p>}
       <div style={{marginTop:18}}><b style={{fontSize:13}}>Recent attendance</b>{attendance.length?<div style={s.entries}>{attendance.slice(0,7).map(item=><div key={item.id} style={s.attendanceRow}><span><CheckCircle2 size={15}/>{new Date(item.checked_in_at).toLocaleDateString("en-KE",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</span><small>{new Date(item.checked_in_at).toLocaleTimeString("en-KE",{hour:"2-digit",minute:"2-digit"})}</small><b>Recorded</b></div>)}</div>:<p style={s.empty}>No attendance check-ins recorded yet.</p>}</div>
     </section>
-    <section style={s.panel}>
+    <section id="supervisor-qr" style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}><QrCode size={19}/> Workplace Supervisor QR Code</h2><p style={s.muted}>One QR code for your entire three-month attachment. Your supervisor can reuse it to review every submitted logbook.</p></div></div>
       {placementPeriod ? <div style={s.qrPanel}><div style={{display:"grid",gap:10}}><button disabled={!!qrBusy} onClick={()=>void createQr()} style={s.qrButton}>{qrBusy?<Loader2 size={15}/>:<QrCode size={16}/>} {qrBusy?"Loading QR…":qr?"Show my existing supervisor QR":"Get my supervisor QR"}</button><small style={s.muted}>Attachment period: {placementPeriod.startDate} to {placementPeriod.endDate}</small>{qr&&<><img src={qr.dataUrl} alt="Reusable workplace supervisor QR code" width="220" height="220"/><b>{qr.reused?"Existing QR code retrieved":"Supervisor QR code ready"}</b><small style={s.muted}>Valid until {new Date(qr.expiresAt).toLocaleDateString("en-KE")}. Keep this same code for all logbooks.</small><button type="button" onClick={downloadSupervisorPass} style={s.download}><Download size={15}/> Download Supervisor Pass (PDF)</button></>}</div></div> : <p style={s.empty}>Your supervisor QR will be available after the ILO verifies your placement and confirms the attachment dates.</p>}
     </section>
-    <section style={s.panel}>
+    <section id="learning-calendar" style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}><CalendarDays size={19}/> Today's Learning Calendar</h2><p style={s.muted}>Select dates within your approved three-month period. A tick marks dates with submitted logbooks.</p></div></div>
       <div style={s.calendarTop}><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()-1, 1))}><ChevronLeft size={18}/></button><b>{monthLabel}</b><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()+1, 1))}><ChevronRight size={18}/></button></div>
       <div style={s.calendarGrid}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day} style={s.weekday}>{day}</span>)}{calendarDays.map((date,i)=>date?<button key={dateKey(date)} onClick={()=>setSelectedDate(dateKey(date))} disabled={dateKey(date)>todayKey()||!placementPeriod||dateKey(date)<placementPeriod.startDate||dateKey(date)>placementPeriod.endDate} style={{...s.dateCell,...(dateKey(date)===selectedDate?s.selectedDate:{}),...(submittedDates.has(dateKey(date))?s.hasEntry:{})}}><span>{date.getDate()}</span>{submittedDates.has(dateKey(date))&&<CheckCircle2 size={14}/>}</button>:<span key={"blank-"+i}/>)}</div>
       <div style={s.legend}><span><i style={s.legendTick}>✓</i> Logbook submitted</span><span><i style={s.legendOpen}>○</i> No entry yet</span></div>
     </section>
-    <section style={s.panel}>
+    <section id="daily-record" style={s.panel}>
       <div style={s.formTitle}><h2 style={s.h2}>Learning record · {new Date(selectedDate+"T12:00:00").toLocaleDateString("en-KE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</h2>{selectedEntry&&<span style={s.status}>{selectedEntry.status}</span>}</div>
       {selectedEntry ? <div style={s.existing}><CheckCircle2 size={20}/><div><b>Logbook already submitted for this date</b><p>{selectedEntry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===selectedEntry.id).length} photo(s) attached · {selectedEntry.status}</small></div></div>
       : <div style={s.formGrid}>
@@ -208,7 +209,7 @@ export function StudentLogbookPage() {
         <button disabled={busy} onClick={submitEntry} style={{...s.submit,opacity:busy?.65:1}}>{busy?<><Loader2 size={16}/> Submitting…</>: "Submit Daily Logbook"}</button>
       </div>}
     </section>
-    <section style={s.panel}>
+    <section id="submitted-logbooks" style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}>My Submitted Logbooks</h2><p style={s.muted}>The same placement QR code above is used to review all these entries.</p></div></div>
       {entries.length ? <div style={s.entries}>{entries.map(entry=><article key={entry.id} style={s.entry}>
         <div style={s.entryTop}><div><b>{new Date(entry.entry_date+"T12:00:00").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</b><p>{entry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===entry.id).length} photo(s) · {(entry.skills||[]).join(", ")||"No skill tag"}</small></div><span style={s.status}>{entry.status}</span></div>
@@ -225,7 +226,8 @@ const s: Record<string, React.CSSProperties> = {
   eyebrow:{fontSize:11,fontWeight:800,letterSpacing:1.2,color:"#64748b"},
   title:{fontSize:26,margin:"6px 0",fontWeight:800},
   sub:{fontSize:14,color:"#64748b",margin:0},
-  panel:{background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:20,boxShadow:"0 3px 12px rgba(15,23,42,.035)"},
+  panel:{background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:20,boxShadow:"0 3px 12px rgba(15,23,42,.035)",scrollMarginTop:18},
+  quickNav:{display:"flex",gap:8,flexWrap:"wrap",position:"sticky",top:8,zIndex:5,padding:"9px 10px",background:"rgba(255,255,255,.96)",border:"1px solid #e2e8f0",borderRadius:12,boxShadow:"0 3px 12px rgba(15,23,42,.05)"},
   panelHead:{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"},
   h2:{display:"flex",alignItems:"center",gap:8,fontSize:17,margin:"0 0 7px",fontWeight:800},
   muted:{fontSize:12,color:"#64748b",margin:0},
