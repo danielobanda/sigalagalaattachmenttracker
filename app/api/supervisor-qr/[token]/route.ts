@@ -62,7 +62,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
 
     return NextResponse.json({
       placement: { startDate: placement.start_date, endDate: placement.end_date, company: (placement as any).organizations?.name || "Workplace not recorded", address: (placement as any).organizations?.physical_address || "" },
-      student: student ? { name: student.full_name, admissionNumber: student.admission_number, course: student.course || student.department } : null,
+      student: student ? { name: student.full_name, admissionNumber: student.admission_number, course: student.course || null } : null,
       supervisor: { name: confirmation.company_contact_name, phoneMasked: confirmation.company_contact_phone.length >= 7 ? confirmation.company_contact_phone.slice(0,4) + "••••" + confirmation.company_contact_phone.slice(-3) : "registered phone" },
       entries: (entries || []).map(entry => ({ ...entry, evidence: evidence.filter(photo => photo?.entryId === entry.id) })),
       expiresAt: qr.expires_at,
