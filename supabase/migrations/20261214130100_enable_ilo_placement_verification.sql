@@ -145,7 +145,7 @@ using (
   and private.can_access_student(student_id)
 )
 with check (
-  private.current_role() in ('admin','hod','ilo')
+  private.current_role() in ('admin','hod')
   and private.can_access_student(student_id)
 );
 
