@@ -39,6 +39,9 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
     if (!placement || placement.status !== "active" || !confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
       return NextResponse.json({ error: "The college has not verified this placement and workplace supervisor." }, { status: 409 });
     }
+    const today = new Date().toISOString().slice(0, 10);
+    if (today < placement.start_date) return NextResponse.json({ error: "This QR code becomes active on the attachment start date." }, { status: 409 });
+    if (today > placement.end_date) return NextResponse.json({ error: "The fixed three-month attachment period has ended." }, { status: 410 });
 
     const { data: entries, error: entriesError } = await admin.from("logbook_entries")
       .select("id,entry_date,tasks,skills,learning_reflection,tools_used,challenges,hours_worked,status")
@@ -87,6 +90,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       .eq("token_hash", tokenHash).maybeSingle();
     if (!qr || qr.revoked_at || new Date(qr.expires_at).getTime() <= Date.now()) return NextResponse.json({ error: "This supervisor QR is invalid or the attachment period has ended." }, { status: 410 });
 
+    const { data: activePlacement } = await admin.from("placements").select("start_date,end_date,status")
+      .eq("id", qr.placement_id).eq("student_id", qr.student_id).maybeSingle();
+    const today = new Date().toISOString().slice(0, 10);
+    if (!activePlacement || activePlacement.status !== "active" || today < activePlacement.start_date || today > activePlacement.end_date) {
+      return NextResponse.json({ error: "The QR code can only approve logbooks during the approved three-month attachment period." }, { status: 409 });
+    }
     const { data: confirmation } = await admin.from("student_placement_confirmations")
       .select("company_contact_name,company_contact_phone,institution_verified_at")
       .eq("placement_id", qr.placement_id).eq("student_id", qr.student_id)
