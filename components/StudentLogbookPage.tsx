@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
+import { createClient } from "@/lib/supabase/client";
+import { CalendarDays, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, QrCode, Download, CheckCircle2, Clock3, X, Loader2 } from "lucide-react";
+
+type Entry = { id: string; entry_date: string; tasks: string; skills: string[]; status: string; reviewer_comment?: string | null };
+type Photo = { id: string; logbook_entry_id: string; original_name: string; object_path: string };
+
+const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+
+export function StudentLogbookPage() {
+  const [studentId, setStudentId] = useState("");
+  const [placementId, setPlacementId] = useState<string | null>(null);
+  const [userId, setUserId] = useState("");
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [selectedDate, setSelectedDate] = useState(todayKey());
+  const [month, setMonth] = useState(() => new Date());
+  const [task, setTask] = useState("");
+  const [skill, setSkill] = useState("");
+  const [reflection, setReflection] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [qr, setQr] = useState<{ entryId: string; dataUrl: string; expiresAt: string } | null>(null);
+  const [qrBusy, setQrBusy] = useState("");
+
+  const load = useCallback(async () => {
+    const supabase = createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setNotice("Please sign in again."); setLoading(false); return; }
+    setUserId(auth.user.id);
+    const { data: student, error: studentError } = await supabase.from("students").select("id").eq("profile_id", auth.user.id).maybeSingle();
+    if (studentError || !student) { setNotice("Your student record is not linked to this account. Contact the Registrar."); setLoading(false); return; }
+    setStudentId(student.id);
+    const { data: placement } = await supabase.from("placements").select("id").eq("student_id", student.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    setPlacementId(placement?.id || null);
+    const { data: rows, error } = await supabase.from("logbook_entries").select("id,entry_date,tasks,skills,status,reviewer_comment").eq("student_id", student.id).order("entry_date", { ascending: false });
+    if (error) { setNotice("Your logbook records could not be loaded: " + error.message); setLoading(false); return; }
+    const list = (rows || []) as Entry[];
+    setEntries(list);
+    if (list.length) {
+      const { data: docs } = await supabase.from("attachment_documents").select("id,logbook_entry_id,original_name,object_path").eq("student_id", student.id).eq("document_type", "Work evidence photo").in("logbook_entry_id", list.map(x => x.id));
+      setPhotos((docs || []) as Photo[]);
+    } else setPhotos([]);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const submittedDates = useMemo(() => new Set(entries.map(e => e.entry_date)), [entries]);
+  const calendarDays = useMemo(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    return [...Array(offset).fill(null), ...Array.from({ length: count }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
+  }, [month]);
+
+  function chooseFiles(list: FileList | null) {
+    if (!list) return;
+    const accepted = Array.from(list);
+    const valid = accepted.filter(file => ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 10 * 1024 * 1024);
+    if (valid.length !== accepted.length) setNotice("Only JPG, PNG or WEBP photos up to 10 MB each are accepted.");
+    setFiles(valid.slice(0, 5));
+  }
+
+  async function submitEntry() {
+    if (!task.trim()) { setNotice("Describe the work or learning activity for the selected date."); return; }
+    if (selectedDate > todayKey()) { setNotice("You cannot submit a logbook entry for a future date."); return; }
+    if (entries.some(e => e.entry_date === selectedDate)) { setNotice("A logbook entry already exists for this date. Select another date."); return; }
+    setBusy(true); setNotice("");
+    const supabase = createClient();
+    try {
+      const { data: created, error } = await supabase.from("logbook_entries").insert({
+        student_id: studentId, placement_id: placementId, entry_date: selectedDate,
+        tasks: task.trim(), skills: skill.trim() ? [skill.trim()] : [],
+        learning_reflection: reflection.trim() || null, status: "submitted",
+      }).select("id,entry_date,tasks,skills,status").single();
+      if (error || !created) throw error || new Error("The logbook entry was not created.");
+
+      const uploaded: Photo[] = [];
+      for (const file of files) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${userId}/${studentId}/${created.id}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage.from("attachment-documents").upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw new Error("Logbook saved, but photo upload failed: " + uploadError.message);
+        const { data: document, error: documentError } = await supabase.from("attachment_documents").insert({
+          student_id: studentId, placement_id: placementId, uploaded_by: userId,
+          bucket_id: "attachment-documents", object_path: path, original_name: file.name,
+          mime_type: file.type, size_bytes: file.size, document_type: "Work evidence photo",
+          logbook_entry_id: created.id, status: "submitted",
+        }).select("id,logbook_entry_id,original_name,object_path").single();
+        if (documentError || !document) throw new Error("Logbook saved, but photo details could not be recorded: " + (documentError?.message || "Unknown error"));
+        uploaded.push(document as Photo);
+      }
+      setEntries(current => [created as Entry, ...current]);
+      setPhotos(current => [...uploaded, ...current]);
+      setTask(""); setSkill(""); setReflection(""); setFiles([]); setQr(null);
+      setNotice("Daily learning entry submitted" + (uploaded.length ? ` with ${uploaded.length} photo(s).` : "."));
+    } catch (error: any) {
+      setNotice(error?.message || "Unable to submit this logbook entry.");
+      await load();
+    } finally { setBusy(false); }
+  }
+
+  async function createQr(entry: Entry) {
+    setQrBusy(entry.id); setNotice("");
+    try {
+      const response = await fetch("/api/supervisor-qr/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entryId: entry.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not create the supervisor QR code.");
+      const dataUrl = await QRCode.toDataURL(result.url, { width: 360, margin: 2, errorCorrectionLevel: "H" });
+      setQr({ entryId: entry.id, dataUrl, expiresAt: result.expiresAt });
+    } catch (error: any) { setNotice(error?.message || "Unable to generate QR code."); }
+    finally { setQrBusy(""); }
+  }
+
+  const selectedEntry = entries.find(e => e.entry_date === selectedDate);
+  const monthLabel = month.toLocaleDateString("en-KE", { month: "long", year: "numeric" });
+
+  if (loading) return <div style={s.loading}>Loading your daily logbook…</div>;
+
+  return <div style={s.page}>
+    <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record what you did at work, attach photo evidence and request supervisor approval.</p></div></div>
+    {notice && <div role="status" style={s.notice}>{notice}<button onClick={() => setNotice("")} style={s.dismiss}><X size={15}/></button></div>}
+    <section style={s.panel}>
+      <div style={s.panelHead}><div><h2 style={s.h2}><CalendarDays size={19}/> Today's Learning Calendar</h2><p style={s.muted}>Select a date to write a learning record. A tick marks dates with submitted logbooks.</p></div></div>
+      <div style={s.calendarTop}><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()-1, 1))}><ChevronLeft size={18}/></button><b>{monthLabel}</b><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()+1, 1))}><ChevronRight size={18}/></button></div>
+      <div style={s.calendarGrid}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day} style={s.weekday}>{day}</span>)}{calendarDays.map((date,i)=>date?<button key={dateKey(date)} onClick={()=>{setSelectedDate(dateKey(date));setQr(null)}} disabled={dateKey(date)>todayKey()} style={{...s.dateCell,...(dateKey(date)===selectedDate?s.selectedDate:{}),...(submittedDates.has(dateKey(date))?s.hasEntry:{})}}><span>{date.getDate()}</span>{submittedDates.has(dateKey(date))&&<CheckCircle2 size={14}/>}</button>:<span key={"blank-"+i}/>)}</div>
+      <div style={s.legend}><span><i style={s.legendTick}>✓</i> Logbook submitted</span><span><i style={s.legendOpen}>○</i> No entry yet</span></div>
+    </section>
+    <section style={s.panel}>
+      <div style={s.formTitle}><h2 style={s.h2}>Learning record · {new Date(selectedDate+"T12:00:00").toLocaleDateString("en-KE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</h2>{selectedEntry&&<span style={s.status}>{selectedEntry.status}</span>}</div>
+      {selectedEntry ? <div style={s.existing}><CheckCircle2 size={20}/><div><b>Logbook already submitted for this date</b><p>{selectedEntry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===selectedEntry.id).length} photo(s) attached · {selectedEntry.status}</small></div></div>
+      : <div style={s.formGrid}>
+        <label style={s.label}>What activities did you perform?<textarea value={task} onChange={e=>setTask(e.target.value)} rows={4} maxLength={5000} placeholder="Describe the practical work, tasks completed and what you learned…" style={s.textarea}/></label>
+        <label style={s.label}>Skill / area practised <input value={skill} onChange={e=>setSkill(e.target.value)} placeholder="e.g. Network configuration, customer service…" style={s.input}/></label>
+        <label style={s.label}>What did you learn? <textarea value={reflection} onChange={e=>setReflection(e.target.value)} rows={3} maxLength={3000} placeholder="Briefly explain the knowledge or skills gained…" style={s.textarea}/></label>
+        <div style={s.label}><span>Daily activity photos</span><label style={s.upload}><Upload size={18}/><span>{files.length ? `${files.length} photo(s) selected` : "Choose photos from your phone"}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>chooseFiles(e.target.files)} style={{display:"none"}}/></label><small style={s.muted}>JPG, PNG or WEBP · Maximum 10 MB per photo · Up to 5 photos</small>{files.length>0&&<div style={s.fileList}>{files.map((f,i)=><span key={i}><ImageIcon size={14}/>{f.name}<button type="button" onClick={()=>setFiles(current=>current.filter((_,n)=>n!==i))}><X size={13}/></button></span>)}</div>}</div>
+        <button disabled={busy} onClick={submitEntry} style={{...s.submit,opacity:busy?.65:1}}>{busy?<><Loader2 size={16}/> Submitting…</>: "Submit Daily Logbook"}</button>
+      </div>}
+    </section>
+    <section style={s.panel}>
+      <div style={s.panelHead}><div><h2 style={s.h2}>My Submitted Logbooks</h2><p style={s.muted}>Generate a downloadable QR code for the workplace supervisor to review each submitted entry.</p></div></div>
+      {entries.length ? <div style={s.entries}>{entries.map(entry=><article key={entry.id} style={s.entry}>
+        <div style={s.entryTop}><div><b>{new Date(entry.entry_date+"T12:00:00").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</b><p>{entry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===entry.id).length} photo(s) · {(entry.skills||[]).join(", ")||"No skill tag"}</small></div><span style={s.status}>{entry.status}</span></div>
+        {entry.status.toLowerCase()==="submitted"||entry.status.toLowerCase()==="pending" ? <button disabled={!!qrBusy} onClick={()=>void createQr(entry)} style={s.qrButton}>{qrBusy===entry.id?<Loader2 size={15}/>:<QrCode size={16}/>} Generate Supervisor QR</button> : <small style={s.muted}>This entry has already been reviewed.</small>}
+        {qr?.entryId===entry.id&&<div style={s.qrPanel}><img src={qr.dataUrl} alt="Supervisor approval QR code" width="190" height="190"/><div><b>Ready for workplace supervisor</b><p>Ask the registered supervisor to scan this code and confirm the submitted work.</p><small>Expires: {new Date(qr.expiresAt).toLocaleString("en-KE")}</small><a href={qr.dataUrl} download={`supervisor-approval-${entry.entry_date}.png`} style={s.download}><Download size={15}/> Download QR Code</a></div></div>}
+      </article>)}</div> : <p style={s.empty}>No logbook entries submitted yet. Select a date on the calendar to begin.</p>}
+    </section>
+    <section style={s.panel}><h2 style={s.h2}>Workplace Check-in</h2><p style={s.muted}>Your location-based workplace attendance check-in is available from your student dashboard. Logbook entries and photo evidence are recorded separately here.</p></section>
+  </div>;
+}
+
+const s: Record<string, React.CSSProperties> = {
+  page:{maxWidth:1100,margin:"0 auto",display:"grid",gap:18,color:"#172033"},
+  loading:{padding:40,textAlign:"center",color:"#475569"},
+  heading:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"},
+  eyebrow:{fontSize:11,fontWeight:800,letterSpacing:1.2,color:"#64748b"},
+  title:{fontSize:26,margin:"6px 0",fontWeight:800},
+  sub:{fontSize:14,color:"#64748b",margin:0},
+  panel:{background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:20,boxShadow:"0 3px 12px rgba(15,23,42,.035)"},
+  panelHead:{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"},
+  h2:{display:"flex",alignItems:"center",gap:8,fontSize:17,margin:"0 0 7px",fontWeight:800},
+  muted:{fontSize:12,color:"#64748b",margin:0},
+  calendarTop:{display:"flex",justifyContent:"space-between",alignItems:"center",maxWidth:420,margin:"18px auto 12px"},
+  iconButton:{border:"1px solid #e2e8f0",background:"#fff",borderRadius:8,padding:7,cursor:"pointer",display:"grid",placeItems:"center"},
+  calendarGrid:{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:6,maxWidth:520,margin:"0 auto"},
+  weekday:{textAlign:"center",fontSize:11,color:"#64748b",fontWeight:800,padding:"8px 0"},
+  dateCell:{border:"1px solid #e2e8f0",background:"#f8fafc",borderRadius:9,minHeight:48,display:"flex",alignItems:"center",justifyContent:"center",gap:3,flexDirection:"column",cursor:"pointer",fontSize:13,color:"#334155"},
+  selectedDate:{outline:"2px solid #1d4f91",outlineOffset:1,background:"#eff6ff"},
+  hasEntry:{background:"#ecfdf5",borderColor:"#86efac",color:"#166534",fontWeight:800},
+  legend:{display:"flex",gap:20,justifyContent:"center",fontSize:11,color:"#64748b",marginTop:14,flexWrap:"wrap"},
+  legendTick:{fontStyle:"normal",color:"#15803d",fontWeight:900,marginRight:5},
+  legendOpen:{fontStyle:"normal",color:"#94a3b8",fontWeight:900,marginRight:5},
+  formTitle:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:16},
+  status:{fontSize:11,fontWeight:800,textTransform:"capitalize",borderRadius:99,padding:"5px 9px",background:"#fef3c7",color:"#92400e"},
+  formGrid:{display:"grid",gap:14},
+  label:{display:"grid",gap:7,fontSize:13,fontWeight:700,color:"#334155"},
+  input:{width:"100%",border:"1px solid #cbd5e1",borderRadius:9,padding:"11px 12px",font:"inherit",fontWeight:400},
+  textarea:{width:"100%",border:"1px solid #cbd5e1",borderRadius:9,padding:12,font:"inherit",fontWeight:400,resize:"vertical"},
+  upload:{display:"flex",alignItems:"center",gap:10,padding:16,border:"1px dashed #94a3b8",borderRadius:10,cursor:"pointer",color:"#1d4f91",background:"#f8fafc"},
+  fileList:{display:"flex",gap:8,flexWrap:"wrap"},
+  submit:{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:8,border:0,borderRadius:9,padding:"12px 18px",background:"#123b78",color:"#fff",fontWeight:800,cursor:"pointer"},
+  notice:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"12px 14px",background:"#eff6ff",color:"#1e40af",borderRadius:9,fontSize:13},
+  dismiss:{border:0,background:"transparent",color:"inherit",cursor:"pointer"},
+  existing:{display:"flex",gap:12,alignItems:"flex-start",padding:16,background:"#f0fdf4",borderRadius:10,color:"#166534"},
+  entries:{display:"grid",gap:12,marginTop:16},
+  entry:{border:"1px solid #e2e8f0",borderRadius:11,padding:15},
+  entryTop:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12},
+  qrButton:{display:"inline-flex",alignItems:"center",gap:8,marginTop:12,border:"1px solid #1d4f91",background:"#eff6ff",color:"#1d4f91",borderRadius:8,padding:"9px 12px",fontWeight:800,cursor:"pointer"},
+  qrPanel:{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap",marginTop:14,padding:14,background:"#f8fafc",borderRadius:10},
+  download:{display:"inline-flex",alignItems:"center",gap:7,marginTop:10,color:"#1d4f91",fontWeight:800,textDecoration:"none"},
+  empty:{fontSize:13,color:"#94a3b8",margin:"18px 0 0"},
+};
