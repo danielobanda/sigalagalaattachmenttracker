@@ -36,7 +36,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
         .eq("placement_id", qr.placement_id).eq("student_id", qr.student_id).not("institution_verified_at", "is", null)
         .order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    if (!placement || placement.status !== "active" || !confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
+    if (!placement || !placement.start_date || !placement.end_date || placement.status !== "active" || !confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
       return NextResponse.json({ error: "The college has not verified this placement and workplace supervisor." }, { status: 409 });
     }
     const today = new Date().toISOString().slice(0, 10);
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const { data: activePlacement } = await admin.from("placements").select("start_date,end_date,status")
       .eq("id", qr.placement_id).eq("student_id", qr.student_id).maybeSingle();
     const today = new Date().toISOString().slice(0, 10);
-    if (!activePlacement || activePlacement.status !== "active" || today < activePlacement.start_date || today > activePlacement.end_date) {
+    if (!activePlacement || !activePlacement.start_date || !activePlacement.end_date || activePlacement.status !== "active" || today < activePlacement.start_date || today > activePlacement.end_date) {
       return NextResponse.json({ error: "The QR code can only approve logbooks during the approved three-month attachment period." }, { status: 409 });
     }
     const { data: confirmation } = await admin.from("student_placement_confirmations")
