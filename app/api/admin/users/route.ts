@@ -51,8 +51,8 @@ export async function POST(request: NextRequest) {
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const departmentId = typeof body?.departmentId === "string" && body.departmentId ? body.departmentId : null;
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
-    if (!fullName || !username || username.length < 3 || username.length > 80) {
-      return NextResponse.json({ error: "Enter a full name and a valid username/admission number." }, { status: 400 });
+    if (!fullName || !username || username.length < 6 || username.length > 80) {
+      return NextResponse.json({ error: "Enter a full name and an identifier of at least 6 characters. The identifier is also the initial password." }, { status: 400 });
     }
     const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
     const { data: existingStudent } = await auth.admin.from("students").select("id").eq("admission_number", username).maybeSingle();
@@ -63,14 +63,37 @@ export async function POST(request: NextRequest) {
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !course) {
         return NextResponse.json({ error: "Student pre-registration requires a valid email address and course." }, { status: 400 });
       }
-      const { data, error } = await auth.admin.from("students").insert({
+      const { data: student, error: studentError } = await auth.admin.from("students").insert({
         admission_number: username, full_name: fullName, email, course,
         department_id: departmentId, phone: phone || null,
         academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
       }).select("id,admission_number,full_name,email,course,department_id,profile_id").single();
-      if (error || !data) return NextResponse.json({ error: error?.code === "23505" ? "That admission number is already registered." : "Student pre-registration failed." }, { status: 400 });
-      await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_pre_registered", entity_table: "students", entity_id: data.id, metadata: { admission_number: username } });
-      return NextResponse.json({ ok: true, student: data, message: "Student pre-registered. They can now complete signup using this admission number and the same email." }, { status: 201 });
+      if (studentError || !student) return NextResponse.json({ error: studentError?.code === "23505" ? "That admission number is already registered." : "Student account could not be prepared." }, { status: 400 });
+
+      // The database auth trigger verifies that this admission number and email
+      // match the institution-created student record, then links the profile.
+      const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
+        email, password: username, email_confirm: true,
+        user_metadata: { username, full_name: fullName },
+      });
+      if (createError || !created.user) {
+        await auth.admin.from("students").delete().eq("id", student.id);
+        const message = createError?.message || "Supabase Auth did not return a user.";
+        return NextResponse.json({ error: /email.*already.*(registered|exists|used)|user.*already.*exists/i.test(message)
+          ? "This email is already registered in Supabase Auth. Recover that account or use the correct existing account."
+          : "Student account creation failed: " + message }, { status: 400 });
+      }
+
+      const { data: linkedStudent, error: linkError } = await auth.admin.from("students")
+        .select("id,admission_number,full_name,email,course,department_id,profile_id")
+        .eq("id", student.id).single();
+      if (linkError || linkedStudent?.profile_id !== created.user.id) {
+        await auth.admin.auth.admin.deleteUser(created.user.id);
+        await auth.admin.from("students").delete().eq("id", student.id);
+        return NextResponse.json({ error: "Student account could not be linked to the register; the incomplete account was rolled back." }, { status: 500 });
+      }
+      await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_account_created", entity_table: "students", entity_id: student.id, metadata: { admission_number: username } });
+      return NextResponse.json({ ok: true, student: linkedStudent, message: "Student account created. Use the admission number as both username and initial password. Changing the password is optional." }, { status: 201 });
     }
 
     const allowedRoles = ["hod", "supervisor", "industrial_supervisor", "ilo"];
@@ -96,9 +119,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Staff provisioning is not ready on the database. Please contact the system administrator." }, { status: 503 });
     }
 
-    const temporaryPassword = randomBytes(12).toString("base64url") + "aA1!";
+    const initialPassword = username;
     const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
-      email, password: temporaryPassword, email_confirm: true,
+      email, password: initialPassword, email_confirm: true,
       user_metadata: { username, full_name: fullName, staff_bootstrap_token: bootstrapToken },
     });
     if (createError || !created.user) {
@@ -133,7 +156,7 @@ export async function POST(request: NextRequest) {
     }
 
     await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "staff_account_created", entity_table: "profiles", entity_id: created.user.id, metadata: { username, role } });
-    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, temporaryPassword, message: "Staff account created. Share the temporary password securely and ask the user to change it after signing in." }, { status: 201 });
+    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, message: "Staff account created. Use the employee number as both username and initial password. Changing the password is optional." }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Unable to create this account right now." }, { status: 500 });
   }
