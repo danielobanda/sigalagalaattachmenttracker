@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     if ("response" in authorized) return authorized.response;
     const [{ data: placements, error: placementsError }, { data: confirmations, error: confirmationsError }, { data: documents, error: documentsError }, { data: audit, error: auditError }] = await Promise.all([
       authorized.admin.from("placements")
-        .select("id,status,start_date,end_date,created_at,students(full_name,admission_number,course),organizations(name,physical_address)")
+        .select("id,status,start_date,end_date,created_at,students(full_name,admission_number,course,academic_year),organizations(name,physical_address)")
         .order("created_at", { ascending: false }),
       authorized.admin.from("student_placement_confirmations")
         .select("id,placement_id,company_contact_name,company_contact_phone,institution_verified_at,verification_comment,created_at")
