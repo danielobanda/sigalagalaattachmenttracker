@@ -122,6 +122,7 @@ export async function POST(request: NextRequest) {
     const confirmation = {
       company_contact_name: supervisor,
       company_contact_phone: supervisorPhone,
+      verification_comment: null,
     };
     const confirmationResult = existingConfirmation
       ? await admin.from("student_placement_confirmations").update(confirmation).eq("id", existingConfirmation.id)
