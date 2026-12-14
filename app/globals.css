@@ -174,3 +174,53 @@
 .studentEmpty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 10px;color:#8a968d}.studentEmpty>b{font-size:11px;color:#46564b;margin-top:9px}.studentEmpty p{font-size:10px;margin:6px 0 13px}.studentEmptyAction{background:#eaf5ed;color:#247344;border-radius:7px;padding:9px 13px;font-size:10px;font-weight:800}
 @media(max-width:800px){.studentStats{grid-template-columns:1fr 1fr}.studentDashboardColumns{grid-template-columns:1fr}.studentWelcome{padding:19px;border-radius:13px}.studentStatCard,.studentPanel{padding:14px}}
 @media(max-width:520px){.studentStats{grid-template-columns:1fr}.studentCheckin{align-items:flex-start;flex-wrap:wrap}.studentCheckCopy{min-width:calc(100% - 60px)}.studentCheckButton{width:100%;margin-top:3px}.studentWeek{gap:5px}.studentWeekDay{padding:10px 2px}.studentLegend{gap:9px}.studentRecentRow{align-items:flex-start}}
+
+/* Three-month student report */
+.reportActions{display:flex;gap:9px;flex-wrap:wrap}
+.secondaryAction{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 13px;border:1px solid var(--line);background:#fff;color:var(--green-dark);border-radius:5px;font-size:11px;font-weight:700;cursor:pointer}
+.reportSheet{padding:25px;min-height:0}
+.reportStudentDetails{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 22px;padding:18px;background:#f8faf8;border:1px solid var(--line);border-radius:7px}
+.reportStudentDetails>div{display:grid;gap:5px;min-width:0}
+.reportStudentDetails small{font-size:10px;text-transform:none;letter-spacing:.02em}
+.reportStudentDetails b{font-size:12px;color:var(--text,#24352a);overflow-wrap:anywhere}
+.reportSection{margin-top:22px}
+.reportSection h3{font-size:13px;font-weight:800;letter-spacing:.025em;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--green-dark)}
+.overallSummaryBox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:15px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.overallSummaryBox>div{display:grid;gap:8px}
+.overallSummaryBox small{font-size:10px;color:#758178}
+.overallSummaryBox b{font-size:23px;color:var(--green-dark)}
+.monthSummaryGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.monthSummaryCard{border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff;min-width:0;break-inside:avoid}
+.monthSummaryHeader{padding:13px;background:#f5f8f5;border-bottom:1px solid var(--line)}
+.monthSummaryHeader h4{font-size:12px;line-height:1.45;margin:0;color:var(--green-dark)}
+.monthSummaryHeader small{display:block;margin-top:4px;color:#7c887e;font-size:10px}
+.monthSummaryContent{padding:13px;font-size:11px;line-height:1.55}
+.monthSummaryContent>b{display:block;margin:3px 0 7px;color:#33463a}
+.monthSummaryContent ul,.skillsSummaryBox ul{margin:0 0 13px;padding-left:17px}
+.monthSummaryContent li{margin-bottom:7px;overflow-wrap:anywhere}
+.monthSummaryContent p{margin:0 0 13px;overflow-wrap:anywhere}
+.daysPresent{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.daysPresent strong{font-size:18px;color:var(--green-dark)}
+.skillsSummaryBox{padding:15px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.skillsSummaryBox ul{columns:2;margin:0}
+.skillsSummaryBox li{margin:0 0 7px;font-size:11px}
+.mutedReport{font-size:11px;color:#7d887f}
+.supervisorCommentBox{min-height:105px;border:1px solid var(--line);border-radius:6px;padding:14px;background:#fff}
+.supervisorCommentBox>b{font-size:11px;color:#33463a}
+.supervisorCommentBox p{min-height:48px;margin:12px 0 0;font-size:11px;white-space:pre-wrap}
+.reportSignatures{display:grid;grid-template-columns:1fr 1fr .7fr;gap:22px;margin-top:35px}
+.reportSignatures>div{display:flex;flex-direction:column;gap:28px;font-size:10px;font-weight:600}
+.reportSignatures i{display:block;border-bottom:1px solid #536157;height:1px}
+@media(max-width:900px){.monthSummaryGrid{grid-template-columns:1fr}.overallSummaryBox{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body *{visibility:hidden!important}
+  .reportSheet,.reportSheet *{visibility:visible!important}
+  .reportSheet{position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;min-height:0!important}
+  .reportActions,.pageHeading,.portalFooter,.sidebar,.topHeader,.toast{display:none!important}
+  .monthSummaryGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .monthSummaryCard,.overallSummaryBox,.skillsSummaryBox,.supervisorCommentBox{break-inside:avoid}
+  .reportSection{break-inside:auto}
+  .reportStudentDetails{background:#f8faf8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .monthSummaryHeader{background:#f5f8f5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
