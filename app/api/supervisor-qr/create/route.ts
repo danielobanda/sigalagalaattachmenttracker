@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     if (placement.status !== "active" || !placement.start_date || !placement.end_date) {
       return NextResponse.json({ error: "Your QR code becomes available after the ILO verifies your placement and confirms the three-month attachment dates." }, { status: 409 });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     if (today > placement.end_date) return NextResponse.json({ error: "Your three-month attachment period has ended. This supervisor QR is no longer active." }, { status: 410 });
 
     const { data: confirmation } = await admin.from("student_placement_confirmations")
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const expiresAt = new Date(placement.end_date + "T23:59:59.999Z").toISOString();
+    const expiresAt = new Date(new Date(placement.end_date + "T00:00:00+03:00").getTime() + 24 * 60 * 60 * 1000).toISOString();
     const { error: insertError } = await admin.from("supervisor_placement_qr_tokens").insert({
       placement_id: placement.id, student_id: student.id, token_hash: tokenHash,
       token_value: token, created_by: auth.user.id, expires_at: expiresAt,
