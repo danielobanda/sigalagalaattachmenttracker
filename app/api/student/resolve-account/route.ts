@@ -36,12 +36,24 @@ export async function POST() {
       return NextResponse.json({ error: "This signed-in account is not an active student portal account." }, { status: 403 });
     }
 
-    // First prefer the institution-issued admission number stored on the profile.
+    // First use the authoritative student-to-profile foreign-key link.
     let { data: student, error: studentError } = await admin
       .from("students")
       .select("id,profile_id,admission_number,full_name,course,department_id,email")
-      .eq("admission_number", profile.username)
+      .eq("profile_id", user.id)
       .maybeSingle();
+
+    // Repair legacy accounts whose student row was never linked. Prefer the
+    // institution-issued admission number stored on the portal profile.
+    if (!student && !studentError) {
+      const admissionMatch = await admin
+        .from("students")
+        .select("id,profile_id,admission_number,full_name,course,department_id,email")
+        .eq("admission_number", profile.username)
+        .maybeSingle();
+      student = admissionMatch.data;
+      studentError = admissionMatch.error;
+    }
 
     // Older test accounts may have been created with a username that differs
     // from the admission number. In that case, use an exact email match only.
