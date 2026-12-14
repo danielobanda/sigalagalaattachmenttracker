@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
       const admission = row.admission_number.trim().toLowerCase();
       const email = row.email.trim().toLowerCase();
       if (!row.admission_number || row.admission_number.length > 80) errors.push("Valid admission number is required.");
+      else if (row.admission_number.length < 6) errors.push("Admission number is shorter than 6 characters. Create this student individually and set an initial password of at least 6 characters.");
       if (!row.full_name || row.full_name.length > 160) errors.push("Valid full name is required.");
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Valid email address is required.");
       if (!row.course || row.course.length > 160) errors.push("Course / programme is required.");
@@ -136,16 +137,42 @@ export async function POST(request: NextRequest) {
     const imported: number[] = [];
     const failed: Array<{ rowNumber: number; error: string }> = [];
     for (const row of ready) {
-      const { data, error } = await auth.admin.from("students").insert({
+      const { data: student, error: insertError } = await auth.admin.from("students").insert({
         admission_number: row.admission_number.trim(), full_name: row.full_name.trim(), email: row.email.trim().toLowerCase(),
         phone: row.phone.trim() || null, course: row.course.trim(), department_id: row.department_id,
         academic_year: row.academic_year.trim() || "2026/2027",
       }).select("id").single();
-      if (error || !data) failed.push({ rowNumber: row.rowNumber, error: error?.code === "23505" ? "Admission number already exists." : "Database rejected this student record." });
-      else imported.push(row.rowNumber);
+      if (insertError || !student) {
+        failed.push({ rowNumber: row.rowNumber, error: insertError?.code === "23505" ? "Admission number already exists." : "Database rejected this student record." });
+        continue;
+      }
+
+      const { data: created, error: authError } = await auth.admin.auth.admin.createUser({
+        email: row.email.trim().toLowerCase(),
+        password: row.admission_number.trim(),
+        email_confirm: true,
+        user_metadata: { username: row.admission_number.trim(), full_name: row.full_name.trim() },
+      });
+      if (authError || !created.user) {
+        await auth.admin.from("students").delete().eq("id", student.id);
+        const reason = authError?.code === "email_exists"
+          ? "Email already exists in Supabase Auth; no student record was kept."
+          : "Login account creation failed; no student record was kept.";
+        failed.push({ rowNumber: row.rowNumber, error: reason });
+        continue;
+      }
+
+      const { data: linked } = await auth.admin.from("students").select("profile_id").eq("id", student.id).maybeSingle();
+      if (linked?.profile_id !== created.user.id) {
+        await auth.admin.auth.admin.deleteUser(created.user.id);
+        await auth.admin.from("students").delete().eq("id", student.id);
+        failed.push({ rowNumber: row.rowNumber, error: "Student login could not be linked; both incomplete records were rolled back." });
+        continue;
+      }
+      imported.push(row.rowNumber);
     }
-    if (imported.length) await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "students_bulk_imported", entity_table: "students", metadata: { imported_count: imported.length, failed_count: failed.length, source_file: file.name } });
-    return NextResponse.json({ ok: failed.length === 0, total: checked.length, ready: ready.length, imported: imported.length, rejected: checked.length - imported.length, importedRows: imported, failedRows: failed, message: imported.length + " student record(s) imported. No login accounts were created." }, { status: failed.length ? 207 : 201 });
+    if (imported.length) await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "students_bulk_imported_with_accounts", entity_table: "students", metadata: { imported_count: imported.length, failed_count: failed.length, source_file: file.name } });
+    return NextResponse.json({ ok: failed.length === 0, total: checked.length, ready: ready.length, imported: imported.length, rejected: checked.length - imported.length, importedRows: imported, failedRows: failed, message: imported.length + " student account(s) created. Username and initial password are each student's admission number." }, { status: failed.length ? 207 : 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Student import failed.";
     return NextResponse.json({ error: message }, { status: 400 });
