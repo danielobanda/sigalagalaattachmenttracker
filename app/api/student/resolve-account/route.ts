@@ -71,7 +71,7 @@ export async function POST() {
       return NextResponse.json({ error: "We could not match this login to a registered student record. Contact the Registrar to link your admission number." }, { status: 404 });
     }
 
-    if (student.email && user.email && student.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+    if (!student.profile_id && student.email && user.email && student.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
       return NextResponse.json({ error: "The registered student email does not match this login. Contact the Registrar; no records were changed." }, { status: 409 });
     }
 
