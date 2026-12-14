@@ -31,7 +31,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
 
     const [{ data: placement }, { data: student }, { data: confirmation }] = await Promise.all([
       admin.from("placements").select("id,start_date,end_date,status,organizations(name,physical_address)").eq("id", qr.placement_id).maybeSingle(),
-      admin.from("students").select("full_name,admission_number,course,department").eq("id", qr.student_id).maybeSingle(),
+      admin.from("students").select("full_name,admission_number,course").eq("id", qr.student_id).maybeSingle(),
       admin.from("student_placement_confirmations").select("company_contact_name,company_contact_phone,institution_verified_at")
         .eq("placement_id", qr.placement_id).eq("student_id", qr.student_id).not("institution_verified_at", "is", null)
         .order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -44,7 +44,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
     if (today > placement.end_date) return NextResponse.json({ error: "The fixed three-month attachment period has ended." }, { status: 410 });
 
     const { data: entries, error: entriesError } = await admin.from("logbook_entries")
-      .select("id,entry_date,tasks,skills,learning_reflection,tools_used,challenges,hours_worked,status")
+      .select("id,entry_date,tasks,skills,learning_reflection,status,reviewer_comment")
       .eq("student_id", qr.student_id).eq("placement_id", qr.placement_id)
       .in("status", ["submitted", "pending"]).gte("entry_date", placement.start_date).lte("entry_date", placement.end_date)
       .order("entry_date", { ascending: false });
