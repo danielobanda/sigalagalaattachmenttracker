@@ -46,9 +46,12 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
     const { data: entries, error: entriesError } = await admin.from("logbook_entries")
       .select("id,entry_date,tasks,skills,learning_reflection,status,reviewer_comment")
       .eq("student_id", qr.student_id).eq("placement_id", qr.placement_id)
-      .in("status", ["submitted", "pending"]).gte("entry_date", placement.start_date).lte("entry_date", placement.end_date)
+      .eq("status", "submitted").gte("entry_date", placement.start_date).lte("entry_date", placement.end_date)
       .order("entry_date", { ascending: false });
-    if (entriesError) return NextResponse.json({ error: "Could not load the student's submitted logbooks." }, { status: 500 });
+    if (entriesError) {
+      console.error("Supervisor QR logbook query failed", { code: entriesError.code, message: entriesError.message, details: entriesError.details, hint: entriesError.hint });
+      return NextResponse.json({ error: "Could not load the student's submitted logbooks." }, { status: 500 });
+    }
 
     const entryIds = (entries || []).map(entry => entry.id);
     const { data: photos } = entryIds.length ? await admin.from("attachment_documents")
