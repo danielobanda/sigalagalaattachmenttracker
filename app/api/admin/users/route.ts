@@ -55,19 +55,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a full name and an identifier of at least 6 characters. The identifier is also the initial password." }, { status: 400 });
     }
     const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
-    const { data: existingStudent } = await auth.admin.from("students").select("id").eq("admission_number", username).maybeSingle();
-    if (existing || existingStudent) return NextResponse.json({ error: "That username or admission number is already registered." }, { status: 409 });
+    const { data: existingStudent } = await auth.admin.from("students").select("id,profile_id").eq("admission_number", username).maybeSingle();
+    if (existing || (existingStudent && existingStudent.profile_id)) return NextResponse.json({ error: "That username or admission number already has a portal account." }, { status: 409 });
 
     if (kind === "student") {
       const course = typeof body?.course === "string" ? body.course.trim() : "";
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !course) {
         return NextResponse.json({ error: "Student pre-registration requires a valid email address and course." }, { status: 400 });
       }
-      const { data: student, error: studentError } = await auth.admin.from("students").insert({
+      const studentValues = {
         admission_number: username, full_name: fullName, email, course,
         department_id: departmentId, phone: phone || null,
         academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
-      }).select("id,admission_number,full_name,email,course,department_id,profile_id").single();
+      };
+      const studentQuery = existingStudent
+        ? auth.admin.from("students").update(studentValues).eq("id", existingStudent.id).is("profile_id", null)
+        : auth.admin.from("students").insert(studentValues);
+      const { data: student, error: studentError } = await studentQuery
+        .select("id,admission_number,full_name,email,course,department_id,profile_id").single();
       if (studentError || !student) return NextResponse.json({ error: studentError?.code === "23505" ? "That admission number is already registered." : "Student account could not be prepared." }, { status: 400 });
 
       // The database auth trigger verifies that this admission number and email
@@ -77,7 +82,7 @@ export async function POST(request: NextRequest) {
         user_metadata: { username, full_name: fullName },
       });
       if (createError || !created.user) {
-        await auth.admin.from("students").delete().eq("id", student.id);
+        if (!existingStudent) await auth.admin.from("students").delete().eq("id", student.id);
         const message = createError?.message || "Supabase Auth did not return a user.";
         return NextResponse.json({ error: /email.*already.*(registered|exists|used)|user.*already.*exists/i.test(message)
           ? "This email is already registered in Supabase Auth. Recover that account or use the correct existing account."
@@ -89,7 +94,7 @@ export async function POST(request: NextRequest) {
         .eq("id", student.id).single();
       if (linkError || linkedStudent?.profile_id !== created.user.id) {
         await auth.admin.auth.admin.deleteUser(created.user.id);
-        await auth.admin.from("students").delete().eq("id", student.id);
+        if (!existingStudent) await auth.admin.from("students").delete().eq("id", student.id);
         return NextResponse.json({ error: "Student account could not be linked to the register; the incomplete account was rolled back." }, { status: 500 });
       }
       await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_account_created", entity_table: "students", entity_id: student.id, metadata: { admission_number: username } });
