@@ -178,6 +178,16 @@ export function StudentLogbookPage() {
     <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record what you did at work, attach photo evidence and request supervisor approval.</p></div></div>
     {notice && <div role="status" style={s.notice}>{notice}<button onClick={() => setNotice("")} style={s.dismiss}><X size={15}/></button></div>}
     <section style={s.panel}>
+      <div style={s.panelHead}><div><h2 style={s.h2}><MapPin size={19}/> Workplace Check-in</h2><p style={s.muted}>Record your attendance at your attachment workplace using your device location.</p></div><span style={{...s.status,...(checkedInToday?{background:"#dcfce7",color:"#166534"}:{background:"#fff7ed",color:"#9a3412"})}}>{checkedInToday?"Checked in today":"Not checked in"}</span></div>
+      <div style={s.checkinBox}>
+        <div style={s.checkinIcon}>{checkedInToday?<CheckCircle2 size={25}/>:<Navigation size={25}/>}</div>
+        <div style={{flex:1,minWidth:0}}><b style={{display:"block",fontSize:15}}>{checkedInToday?"Attendance recorded for today":"Start your workday"}</b><p style={s.muted}>{checkedInToday?"Your check-in has been saved with the time and location. You can check in once per day.":"When you arrive at your workplace, allow location access and tap the button to record your attendance."}</p></div>
+        <button type="button" disabled={checkInBusy||checkedInToday||!placementPeriod} onClick={()=>void checkInAtWorkplace()} style={{...s.submit,opacity:(checkInBusy||checkedInToday||!placementPeriod)?0.65:1}}>{checkInBusy?<><Loader2 size={16}/> Checking in…</>:checkedInToday?"Already checked in":"Check in now"}</button>
+      </div>
+      {!placementPeriod&&<p style={s.empty}>Check-in will be enabled after your placement is approved and the attachment period is confirmed.</p>}
+      <div style={{marginTop:18}}><b style={{fontSize:13}}>Recent attendance</b>{attendance.length?<div style={s.entries}>{attendance.slice(0,7).map(item=><div key={item.id} style={s.attendanceRow}><span><CheckCircle2 size={15}/>{new Date(item.checked_in_at).toLocaleDateString("en-KE",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</span><small>{new Date(item.checked_in_at).toLocaleTimeString("en-KE",{hour:"2-digit",minute:"2-digit"})}</small><b>Recorded</b></div>)}</div>:<p style={s.empty}>No attendance check-ins recorded yet.</p>}</div>
+    </section>
+    <section style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}><QrCode size={19}/> Workplace Supervisor QR Code</h2><p style={s.muted}>One QR code for your entire three-month attachment. Your supervisor can reuse it to review every submitted logbook.</p></div></div>
       {placementPeriod ? <div style={s.qrPanel}><div style={{display:"grid",gap:10}}><button disabled={!!qrBusy} onClick={()=>void createQr()} style={s.qrButton}>{qrBusy?<Loader2 size={15}/>:<QrCode size={16}/>} {qrBusy?"Loading QR…":qr?"Show my existing supervisor QR":"Get my supervisor QR"}</button><small style={s.muted}>Attachment period: {placementPeriod.startDate} to {placementPeriod.endDate}</small>{qr&&<><img src={qr.dataUrl} alt="Reusable workplace supervisor QR code" width="220" height="220"/><b>{qr.reused?"Existing QR code retrieved":"Supervisor QR code ready"}</b><small style={s.muted}>Valid until {new Date(qr.expiresAt).toLocaleDateString("en-KE")}. Keep this same code for all logbooks.</small><button type="button" onClick={downloadSupervisorPass} style={s.download}><Download size={15}/> Download Supervisor Pass (PDF)</button></>}</div></div> : <p style={s.empty}>Your supervisor QR will be available after the ILO verifies your placement and confirms the attachment dates.</p>}
     </section>
@@ -204,16 +214,7 @@ export function StudentLogbookPage() {
         <div style={s.entryTop}><div><b>{new Date(entry.entry_date+"T12:00:00").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</b><p>{entry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===entry.id).length} photo(s) · {(entry.skills||[]).join(", ")||"No skill tag"}</small></div><span style={s.status}>{entry.status}</span></div>
       </article>)}</div> : <p style={s.empty}>No logbook entries submitted yet. Select a date on the calendar to begin.</p>}
     </section>
-    <section style={s.panel}>
-      <div style={s.panelHead}><div><h2 style={s.h2}><MapPin size={19}/> Workplace Check-in</h2><p style={s.muted}>Record your attendance at your attachment workplace using your device location.</p></div><span style={{...s.status,...(checkedInToday?{background:"#dcfce7",color:"#166534"}:{background:"#fff7ed",color:"#9a3412"})}}>{checkedInToday?"Checked in today":"Not checked in"}</span></div>
-      <div style={s.checkinBox}>
-        <div style={s.checkinIcon}>{checkedInToday?<CheckCircle2 size={25}/>:<Navigation size={25}/>}</div>
-        <div style={{flex:1,minWidth:0}}><b style={{display:"block",fontSize:15}}>{checkedInToday?"Attendance recorded for today":"Start your workday"}</b><p style={s.muted}>{checkedInToday?"Your check-in has been saved with the time and location. You can check in once per day.":"When you arrive at your workplace, allow location access and tap the button to record your attendance."}</p></div>
-        <button type="button" disabled={checkInBusy||checkedInToday||!placementPeriod} onClick={()=>void checkInAtWorkplace()} style={{...s.submit,opacity:checkInBusy||checkedInToday||!placementPeriod?.65:1}}>{checkInBusy?<><Loader2 size={16}/> Checking in…</>:checkedInToday?"Already checked in":"Check in now"}</button>
-      </div>
-      {!placementPeriod&&<p style={s.empty}>Check-in will be enabled after your placement is approved and the attachment period is confirmed.</p>}
-      <div style={{marginTop:18}}><b style={{fontSize:13}}>Recent attendance</b>{attendance.length?<div style={s.entries}>{attendance.slice(0,7).map(item=><div key={item.id} style={s.attendanceRow}><span><CheckCircle2 size={15}/>{new Date(item.checked_in_at).toLocaleDateString("en-KE",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</span><small>{new Date(item.checked_in_at).toLocaleTimeString("en-KE",{hour:"2-digit",minute:"2-digit"})}</small><b>Recorded</b></div>)}</div>:<p style={s.empty}>No attendance check-ins recorded yet.</p>}</div>
-    </section>
+
   </div>;
 }
 
