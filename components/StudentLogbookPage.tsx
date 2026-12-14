@@ -50,8 +50,29 @@ export function StudentLogbookPage() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setNotice("Please sign in again."); setLoading(false); return; }
     setUserId(auth.user.id);
-    const { data: student, error: studentError } = await supabase.from("students").select("id,full_name,admission_number,course,department").eq("profile_id", auth.user.id).maybeSingle();
-    if (studentError || !student) { setNotice("Your student record is not linked to this account. Contact the Registrar."); setLoading(false); return; }
+    // Resolve the student record server-side. Legacy accounts created before
+    // the student/Auth linking trigger may have a valid profile but a null
+    // students.profile_id. The server verifies the signed-in identity and
+    // safely links only an exact admission-number or email match.
+    let student: any = null;
+    try {
+      const response = await fetch("/api/student/resolve-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.student) {
+        setNotice(result.error || "Your student record could not be matched to this account. Contact the Registrar.");
+        setLoading(false);
+        return;
+      }
+      student = result.student;
+    } catch {
+      setNotice("Unable to verify your student account right now. Please refresh and try again.");
+      setLoading(false);
+      return;
+    }
     setStudentId(student.id);
     const { data: placement } = await supabase.from("placements").select("id,start_date,end_date,status,organizations(name,physical_address)").eq("student_id", student.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const { data: confirmation } = placement?.id ? await supabase.from("student_placement_confirmations").select("company_contact_name,company_contact_phone").eq("placement_id", placement.id).eq("student_id", student.id).not("institution_verified_at","is",null).order("created_at",{ascending:false}).limit(1).maybeSingle() : {data:null};
