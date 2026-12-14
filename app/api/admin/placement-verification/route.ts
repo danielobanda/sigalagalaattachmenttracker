@@ -75,11 +75,13 @@ export async function GET(request: NextRequest) {
     const rows = (placements || [])
       .filter((placement: any) => {
         const submitted = latest.get(placement.id);
-        const companyName = placement.organizations?.name;
+        const organization = Array.isArray(placement.organizations) ? placement.organizations[0] : placement.organizations;
+        const companyName = organization?.name;
         return Boolean(submitted && typeof companyName === "string" && companyName.trim().length > 0);
       })
       .map((placement: any) => ({
         ...placement,
+        organizations: Array.isArray(placement.organizations) ? placement.organizations[0] || null : placement.organizations,
         contact: latest.get(placement.id),
         documents: docsByPlacement.get(placement.id) || [],
       }));
