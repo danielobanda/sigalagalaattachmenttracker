@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 
 type ContactMethod = "phone_call" | "official_email" | "physical_visit" | "official_letter" | "other";
 type ContactOutcome = "confirmed" | "not_reached" | "details_mismatch" | "employer_denied" | "pending";
