@@ -116,7 +116,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       p_supervisor_name: confirmation.company_contact_name, p_supervisor_phone: confirmation.company_contact_phone,
       p_comment: comment || null,
     });
-    if (error) return NextResponse.json({ error: "The review could not be saved. Please try again." }, { status: 500 });
+    if (error) {
+      console.error("Supervisor QR review RPC failed", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+      return NextResponse.json({ error: "The review could not be saved. Please try again." }, { status: 500 });
+    }
     if (data !== true) return NextResponse.json({ error: "This logbook entry has already been reviewed or is not part of this attachment." }, { status: 409 });
     return NextResponse.json({ ok: true, decision }, { headers: { "Cache-Control": "no-store" } });
   } catch {
