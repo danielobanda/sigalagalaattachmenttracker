@@ -120,25 +120,19 @@ begin
 end;
 $$;
 
--- ILO officers can read the institution-wide student and placement register
--- needed to validate student-submitted placements.
-create or replace function private.can_access_student(target_student uuid)
-returns boolean
-language sql stable security definer set search_path=''
-as $$
-  select private.current_role() in ('admin','ilo')
-    or (private.current_role()='hod' and exists(
-      select 1 from public.students s
-      join public.profiles me on me.id=(select auth.uid())
-      where s.id=target_student and s.department_id=me.department_id
-    ))
-    or (private.current_role() in ('supervisor','industrial_supervisor') and exists(
-      select 1 from public.placements pl
-      where pl.student_id=target_student
-        and (pl.academic_supervisor_id=(select auth.uid()) or pl.industrial_supervisor_id=(select auth.uid()))
-    ))
-    or target_student=private.current_student_id()
-$$;
+-- ILO access is intentionally limited to student and placement records.
+-- It does not broaden access to logbooks, attendance, assessments or documents.
+create policy "ilo read institution student register"
+on public.students for select to authenticated
+using (private.current_role() = 'ilo');
+
+create policy "ilo read institution placements"
+on public.placements for select to authenticated
+using (private.current_role() = 'ilo');
+
+create policy "ilo read placement confirmations"
+on public.student_placement_confirmations for select to authenticated
+using (private.current_role() = 'ilo');
 
 -- ILO verification is limited to the placement confirmation fields and the
 -- audited verification RPC; this policy does not grant account administration.
@@ -147,7 +141,7 @@ drop policy if exists "authorized staff verify placement confirmations" on publi
 create policy "authorized college staff verify placement confirmations"
 on public.student_placement_confirmations for update to authenticated
 using (
-  private.current_role() in ('admin','hod','ilo')
+  private.current_role() in ('admin','hod')
   and private.can_access_student(student_id)
 )
 with check (
