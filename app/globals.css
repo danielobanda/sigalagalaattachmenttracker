@@ -135,3 +135,42 @@
 .profilePanel .profileTop{display:flex;align-items:center;gap:12px}
 .profilePanel .profileTop b{display:block;font-size:13px;color:#304b38}
 .profilePanel .profileTop small{display:block;font-size:9px;color:#87948a;letter-spacing:1px;margin-top:4px}
+
+
+/* Student-first dashboard */
+.studentWelcome{background:linear-gradient(120deg,#123f27,#1d6b3d);border-radius:16px;padding:25px;color:#fff;margin:4px 0 17px;box-shadow:0 10px 24px #163f291c}
+.studentWelcomeTop{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.studentEyebrow{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#c7e4ce}
+.studentWelcome h1{font-size:clamp(20px,2.5vw,27px);line-height:1.25;margin:9px 0 6px;color:#fff}
+.studentWelcomeTop p{font-size:12px;color:#e0eee3;margin:0}.studentWelcomeTop p span{padding:0 5px;color:#f6b56f}
+.studentAvatar{width:49px;height:49px;flex:none;border-radius:50%;display:grid;place-items:center;background:#ffffff20;border:1px solid #ffffff55;font-size:15px;font-weight:800}
+.studentCheckin{display:flex;align-items:center;gap:13px;margin-top:22px;padding:14px 15px;border-radius:11px;background:#fff1ed;color:#85382d;border:1px solid #ffd3c9}
+.studentCheckin.studentChecked{background:#eaf7ee;color:#205b35;border-color:#c7e7d0}
+.studentCheckIcon{width:39px;height:39px;display:grid;place-items:center;background:#fff;border-radius:10px;flex:none}
+.studentCheckCopy{flex:1;min-width:0}.studentCheckCopy b{font-size:13px}.studentCheckCopy p{font-size:11px;margin:4px 0 0;opacity:.85}
+.studentCheckButton{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;padding:11px 15px;background:#18733c;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+.studentCheckButton:disabled{background:#d8eddf;color:#27623b;cursor:default}
+.studentStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:15px}
+.studentStatCard,.studentPanel{background:#fff;border:1px solid #e4ebe5;border-radius:13px;padding:17px;box-shadow:0 3px 12px #183c2110}
+.studentStatHead{display:flex;align-items:center;justify-content:space-between;color:#69766d;font-size:11px;font-weight:700}
+.studentStatIcon{width:35px;height:35px;border-radius:10px;display:grid;place-items:center;background:#eaf5ed;color:#247344}.studentStatIcon.blue{background:#edf3ff;color:#3866aa}.studentStatIcon.amberIcon{background:#fff5e8;color:#a66b1c}
+.studentStatValue{display:block;color:#243c2c;font-size:27px;margin:12px 0 5px}.studentStatValue small{font-size:12px;color:#8a968d;font-weight:600}
+.studentStatCard p{font-size:10px;color:#829087;line-height:1.5;margin:7px 0 0}
+.studentProgress{height:7px;border-radius:10px;background:#edf2ee;overflow:hidden;margin-top:11px}.studentProgress span{display:block;height:100%;border-radius:10px;background:#2d9252}
+.studentCardAction{display:flex;justify-content:space-between;align-items:center;color:#237344;font-size:10px;font-weight:800;margin-top:13px}
+.studentDashboardColumns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:15px}
+.studentPanelHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#277244;margin-bottom:15px}
+.studentPanelHeading h2{font-size:13px;color:#304438;margin:0 0 4px}.studentPanelHeading p{font-size:10px;color:#87938a;margin:0}.studentPanelHeading>a{font-size:10px;color:#237344;font-weight:800}
+.studentWeek{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.studentWeekDay{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 5px;border-radius:10px;background:#f4f6f4;color:#879188}
+.studentWeekDay span{font-size:10px;font-weight:700}.studentWeekDay b{font-size:20px}.studentWeekDay small{font-size:9px}
+.studentWeekDay.present{background:#eaf6ed;color:#247344}.studentWeekDay.missed{background:#fff0ed;color:#bc5548}.studentWeekDay.future{background:#f3f5f3;color:#a5aea7}
+.studentLegend{display:flex;gap:14px;flex-wrap:wrap;margin:13px 0 0;color:#879188;font-size:9px}
+.studentQuickPanel>a{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid #edf1ed}
+.studentQuickPanel>a>span:nth-child(2){display:grid;gap:4px;flex:1}.studentQuickPanel>a b{font-size:10px;color:#3b4b40}.studentQuickPanel>a small{font-size:9px;color:#8a968d}
+.studentQuickIcon{width:34px;height:34px;border-radius:9px;background:#eef5ef;color:#287547;display:grid;place-items:center}.studentQuickArrow{color:#8a968d;font-size:16px}
+.studentRecent{margin-bottom:15px}.studentRecentRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #edf1ed}
+.studentRecentRow>div{min-width:0}.studentRecentRow b{font-size:10px;color:#425247}.studentRecentRow p{font-size:10px;line-height:1.5;color:#59665d;margin:5px 0;overflow-wrap:anywhere}.studentRecentRow small{font-size:9px;color:#8a968d}
+.studentEmpty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 10px;color:#8a968d}.studentEmpty>b{font-size:11px;color:#46564b;margin-top:9px}.studentEmpty p{font-size:10px;margin:6px 0 13px}.studentEmptyAction{background:#eaf5ed;color:#247344;border-radius:7px;padding:9px 13px;font-size:10px;font-weight:800}
+@media(max-width:800px){.studentStats{grid-template-columns:1fr 1fr}.studentDashboardColumns{grid-template-columns:1fr}.studentWelcome{padding:19px;border-radius:13px}.studentStatCard,.studentPanel{padding:14px}}
+@media(max-width:520px){.studentStats{grid-template-columns:1fr}.studentCheckin{align-items:flex-start;flex-wrap:wrap}.studentCheckCopy{min-width:calc(100% - 60px)}.studentCheckButton{width:100%;margin-top:3px}.studentWeek{gap:5px}.studentWeekDay{padding:10px 2px}.studentLegend{gap:9px}.studentRecentRow{align-items:flex-start}}
