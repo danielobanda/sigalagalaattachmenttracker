@@ -15,6 +15,7 @@ const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padSta
 export function StudentLogbookPage() {
   const [studentId, setStudentId] = useState("");
   const [placementId, setPlacementId] = useState<string | null>(null);
+  const [placementPeriod, setPlacementPeriod] = useState<{startDate:string;endDate:string}|null>(null);
   const [userId, setUserId] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -27,7 +28,7 @@ export function StudentLogbookPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
-  const [qr, setQr] = useState<{ entryId: string; dataUrl: string; expiresAt: string } | null>(null);
+  const [qr, setQr] = useState<{ dataUrl: string; expiresAt: string; startDate: string; endDate: string; reused: boolean } | null>(null);
   const [qrBusy, setQrBusy] = useState("");
 
   const load = useCallback(async () => {
@@ -38,8 +39,9 @@ export function StudentLogbookPage() {
     const { data: student, error: studentError } = await supabase.from("students").select("id").eq("profile_id", auth.user.id).maybeSingle();
     if (studentError || !student) { setNotice("Your student record is not linked to this account. Contact the Registrar."); setLoading(false); return; }
     setStudentId(student.id);
-    const { data: placement } = await supabase.from("placements").select("id").eq("student_id", student.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: placement } = await supabase.from("placements").select("id,start_date,end_date,status").eq("student_id", student.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     setPlacementId(placement?.id || null);
+    setPlacementPeriod(placement?.start_date && placement?.end_date ? {startDate:placement.start_date,endDate:placement.end_date} : null);
     const { data: rows, error } = await supabase.from("logbook_entries").select("id,entry_date,tasks,skills,status,reviewer_comment").eq("student_id", student.id).order("entry_date", { ascending: false });
     if (error) { setNotice("Your logbook records could not be loaded: " + error.message); setLoading(false); return; }
     const list = (rows || []) as Entry[];
@@ -72,6 +74,7 @@ export function StudentLogbookPage() {
   async function submitEntry() {
     if (!task.trim()) { setNotice("Describe the work or learning activity for the selected date."); return; }
     if (selectedDate > todayKey()) { setNotice("You cannot submit a logbook entry for a future date."); return; }
+    if (!placementPeriod || selectedDate < placementPeriod.startDate || selectedDate > placementPeriod.endDate) { setNotice("Choose a date within your approved three-month attachment period."); return; }
     if (entries.some(e => e.entry_date === selectedDate)) { setNotice("A logbook entry already exists for this date. Select another date."); return; }
     setBusy(true); setNotice("");
     const supabase = createClient();
@@ -108,15 +111,15 @@ export function StudentLogbookPage() {
     } finally { setBusy(false); }
   }
 
-  async function createQr(entry: Entry) {
-    setQrBusy(entry.id); setNotice("");
+  async function createQr() {
+    setQrBusy("placement"); setNotice("");
     try {
-      const response = await fetch("/api/supervisor-qr/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entryId: entry.id }) });
+      const response = await fetch("/api/supervisor-qr/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not create the supervisor QR code.");
-      const dataUrl = await QRCode.toDataURL(result.url, { width: 360, margin: 2, errorCorrectionLevel: "H" });
-      setQr({ entryId: entry.id, dataUrl, expiresAt: result.expiresAt });
-    } catch (error: any) { setNotice(error?.message || "Unable to generate QR code."); }
+      if (!response.ok) throw new Error(result.error || "Could not access the supervisor QR code.");
+      const dataUrl = await QRCode.toDataURL(result.url, { width: 420, margin: 2, errorCorrectionLevel: "H" });
+      setQr({ dataUrl, expiresAt: result.expiresAt, startDate: result.startDate, endDate: result.endDate, reused: !!result.reused });
+    } catch (error: any) { setNotice(error?.message || "Unable to access QR code."); }
     finally { setQrBusy(""); }
   }
 
@@ -129,9 +132,13 @@ export function StudentLogbookPage() {
     <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record what you did at work, attach photo evidence and request supervisor approval.</p></div></div>
     {notice && <div role="status" style={s.notice}>{notice}<button onClick={() => setNotice("")} style={s.dismiss}><X size={15}/></button></div>}
     <section style={s.panel}>
-      <div style={s.panelHead}><div><h2 style={s.h2}><CalendarDays size={19}/> Today's Learning Calendar</h2><p style={s.muted}>Select a date to write a learning record. A tick marks dates with submitted logbooks.</p></div></div>
+      <div style={s.panelHead}><div><h2 style={s.h2}><QrCode size={19}/> Workplace Supervisor QR Code</h2><p style={s.muted}>One QR code for your entire three-month attachment. Your supervisor can reuse it to review every submitted logbook.</p></div></div>
+      {placementPeriod ? <div style={s.qrPanel}><div style={{display:"grid",gap:10}}><button disabled={!!qrBusy} onClick={()=>void createQr()} style={s.qrButton}>{qrBusy?<Loader2 size={15}/>:<QrCode size={16}/>} {qrBusy?"Loading QR…":qr?"Show my existing supervisor QR":"Get my supervisor QR"}</button><small style={s.muted}>Attachment period: {placementPeriod.startDate} to {placementPeriod.endDate}</small>{qr&&<><img src={qr.dataUrl} alt="Reusable workplace supervisor QR code" width="220" height="220"/><b>{qr.reused?"Existing QR code retrieved":"Supervisor QR code ready"}</b><small style={s.muted}>Valid until {new Date(qr.expiresAt).toLocaleDateString("en-KE")}. Keep this same code for all logbooks.</small><a href={qr.dataUrl} download="sigalagala-attachment-supervisor-qr.png" style={s.download}><Download size={15}/> Download QR Code (optional)</a></>}</div></div> : <p style={s.empty}>Your supervisor QR will be available after the ILO verifies your placement and confirms the attachment dates.</p>}
+    </section>
+    <section style={s.panel}>
+      <div style={s.panelHead}><div><h2 style={s.h2}><CalendarDays size={19}/> Today's Learning Calendar</h2><p style={s.muted}>Select dates within your approved three-month period. A tick marks dates with submitted logbooks.</p></div></div>
       <div style={s.calendarTop}><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()-1, 1))}><ChevronLeft size={18}/></button><b>{monthLabel}</b><button style={s.iconButton} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()+1, 1))}><ChevronRight size={18}/></button></div>
-      <div style={s.calendarGrid}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day} style={s.weekday}>{day}</span>)}{calendarDays.map((date,i)=>date?<button key={dateKey(date)} onClick={()=>{setSelectedDate(dateKey(date));setQr(null)}} disabled={dateKey(date)>todayKey()} style={{...s.dateCell,...(dateKey(date)===selectedDate?s.selectedDate:{}),...(submittedDates.has(dateKey(date))?s.hasEntry:{})}}><span>{date.getDate()}</span>{submittedDates.has(dateKey(date))&&<CheckCircle2 size={14}/>}</button>:<span key={"blank-"+i}/>)}</div>
+      <div style={s.calendarGrid}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day} style={s.weekday}>{day}</span>)}{calendarDays.map((date,i)=>date?<button key={dateKey(date)} onClick={()=>setSelectedDate(dateKey(date))} disabled={dateKey(date)>todayKey()||!placementPeriod||dateKey(date)<placementPeriod.startDate||dateKey(date)>placementPeriod.endDate} style={{...s.dateCell,...(dateKey(date)===selectedDate?s.selectedDate:{}),...(submittedDates.has(dateKey(date))?s.hasEntry:{})}}><span>{date.getDate()}</span>{submittedDates.has(dateKey(date))&&<CheckCircle2 size={14}/>}</button>:<span key={"blank-"+i}/>)}</div>
       <div style={s.legend}><span><i style={s.legendTick}>✓</i> Logbook submitted</span><span><i style={s.legendOpen}>○</i> No entry yet</span></div>
     </section>
     <section style={s.panel}>
@@ -146,11 +153,9 @@ export function StudentLogbookPage() {
       </div>}
     </section>
     <section style={s.panel}>
-      <div style={s.panelHead}><div><h2 style={s.h2}>My Submitted Logbooks</h2><p style={s.muted}>Generate a downloadable QR code for the workplace supervisor to review each submitted entry.</p></div></div>
+      <div style={s.panelHead}><div><h2 style={s.h2}>My Submitted Logbooks</h2><p style={s.muted}>The same placement QR code above is used to review all these entries.</p></div></div>
       {entries.length ? <div style={s.entries}>{entries.map(entry=><article key={entry.id} style={s.entry}>
         <div style={s.entryTop}><div><b>{new Date(entry.entry_date+"T12:00:00").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</b><p>{entry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===entry.id).length} photo(s) · {(entry.skills||[]).join(", ")||"No skill tag"}</small></div><span style={s.status}>{entry.status}</span></div>
-        {entry.status.toLowerCase()==="submitted"||entry.status.toLowerCase()==="pending" ? <button disabled={!!qrBusy} onClick={()=>void createQr(entry)} style={s.qrButton}>{qrBusy===entry.id?<Loader2 size={15}/>:<QrCode size={16}/>} Generate Supervisor QR</button> : <small style={s.muted}>This entry has already been reviewed.</small>}
-        {qr?.entryId===entry.id&&<div style={s.qrPanel}><img src={qr.dataUrl} alt="Supervisor approval QR code" width="190" height="190"/><div><b>Ready for workplace supervisor</b><p>Ask the registered supervisor to scan this code and confirm the submitted work.</p><small>Expires: {new Date(qr.expiresAt).toLocaleString("en-KE")}</small><a href={qr.dataUrl} download={`supervisor-approval-${entry.entry_date}.png`} style={s.download}><Download size={15}/> Download QR Code</a></div></div>}
       </article>)}</div> : <p style={s.empty}>No logbook entries submitted yet. Select a date on the calendar to begin.</p>}
     </section>
     <section style={s.panel}><h2 style={s.h2}>Workplace Check-in</h2><p style={s.muted}>Your location-based workplace attendance check-in is available from your student dashboard. Logbook entries and photo evidence are recorded separately here.</p></section>
