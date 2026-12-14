@@ -27,7 +27,6 @@ export async function POST(request: NextRequest) {
     const supervisor = typeof body.supervisor === "string" ? body.supervisor.trim() : "";
     const supervisorPhone = typeof body.supervisorPhone === "string" ? body.supervisorPhone.trim() : "";
     const startDate = typeof body.startDate === "string" ? body.startDate : "";
-    const requestedEndDate = typeof body.endDate === "string" ? body.endDate : "";
     const phoneDigits = supervisorPhone.replace(/\D/g, "");
 
     if (company.length < 2 || company.length > 180 || companyLocation.length < 3 || companyLocation.length > 240) {
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid attachment start date." }, { status: 400 });
     }
     const [year, month, day] = startDate.split("-").map(Number);
-    const targetLastDay = new Date(Date.UTC(year, month + 2, 0)).getUTCDate();
+    const targetLastDay = new Date(Date.UTC(year, month + 3, 0)).getUTCDate();
     const targetDate = Date.UTC(year, month - 1 + 3, Math.min(day, targetLastDay));
     const endDate = new Date(targetDate - 86400000).toISOString().slice(0, 10);
 
