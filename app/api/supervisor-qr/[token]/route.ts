@@ -39,7 +39,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
     if (!placement || !placement.start_date || !placement.end_date || placement.status !== "active" || !confirmation?.institution_verified_at || !confirmation.company_contact_name || !confirmation.company_contact_phone) {
       return NextResponse.json({ error: "The college has not verified this placement and workplace supervisor." }, { status: 409 });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     if (today < placement.start_date) return NextResponse.json({ error: "This QR code becomes active on the attachment start date." }, { status: 409 });
     if (today > placement.end_date) return NextResponse.json({ error: "The fixed three-month attachment period has ended." }, { status: 410 });
 
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
 
     const { data: activePlacement } = await admin.from("placements").select("start_date,end_date,status")
       .eq("id", qr.placement_id).eq("student_id", qr.student_id).maybeSingle();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     if (!activePlacement || !activePlacement.start_date || !activePlacement.end_date || activePlacement.status !== "active" || today < activePlacement.start_date || today > activePlacement.end_date) {
       return NextResponse.json({ error: "The QR code can only approve logbooks during the approved three-month attachment period." }, { status: 409 });
     }
