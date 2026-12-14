@@ -50,11 +50,12 @@ export function PlacementVerificationPage() {
   },[rows,view,query]);
 
   async function decide(row:PlacementRow,decision:"approve"|"reject") {
-    const note=(notes[row.id]||"").trim();
+    const enteredNote=(notes[row.id]||"").trim();
+    const note=decision==="approve"?(enteredNote||"Placement approved after ILO document review."):enteredNote;
     if(!row.contact?.id){setNotice("Student placement submission is incomplete: workplace supervisor details are missing.");return;}
-    if(note.length<5){setNotice("Add a short review note before recording this decision.");return;}
+    if(decision==="reject"&&note.length<5){setNotice("Add at least five characters explaining what the student must correct before returning this placement.");return;}
     if(decision==="approve"&&!row.documents?.some(doc=>doc.document_type==="Acceptance Letter")){setNotice("The student must upload an Acceptance Letter before the placement can be approved.");return;}
-    setBusy(row.id);setNotice("");
+    setBusy(row.id);setNotice(decision==="approve"?"Recording placement approval…":"Submitting placement for correction…");
     try {
       const response=await fetch("/api/admin/placement-verification",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({placementId:row.id,confirmationId:row.contact.id,decision,notes:note})});
       const result=await response.json();
