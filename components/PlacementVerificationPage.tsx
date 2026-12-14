@@ -61,7 +61,7 @@ export function PlacementVerificationPage() {
       .select("id,status,start_date,end_date,students(full_name,admission_number,course),organizations(name,physical_address)")
       .order("created_at", { ascending: false });
     if (error) {
-      setNotice("Placement records could not be loaded. Check administrator permissions.");
+      setNotice("Placement records could not be loaded. Check ILO permissions.");
       setRows([]);
       setLoading(false);
       return;
@@ -73,7 +73,7 @@ export function PlacementVerificationPage() {
           .in("placement_id", ids).order("created_at", { ascending: false })
       : { data: [], error: null };
     if (confirmationError) {
-      setNotice("Supervisor submissions could not be loaded. Check administrator permissions.");
+      setNotice("Supervisor submissions could not be loaded. Check ILO permissions.");
       setRows([]);
       setLoading(false);
       return;
@@ -156,7 +156,7 @@ export function PlacementVerificationPage() {
   return (
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:18}}>
-        <div><h1>Placement Verification</h1><p>Document the employer contact and verify student-submitted attachment placements.</p></div>
+        <div><h1>Placement Verification</h1><p>Verify student-submitted placements on behalf of the college Attachment Office. Confirm employer details before approval.</p></div>
         <button className="primary" onClick={() => void load()} disabled={loading}>Refresh</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,marginBottom:18}}>
@@ -183,7 +183,7 @@ export function PlacementVerificationPage() {
               <div><small>Attachment period</small><p><b>{row.start_date || "—"} to {row.end_date || "—"}</b></p></div>
             </div>
             {row.contact?.verification_comment && <p className="reviewNote">Previous note: {row.contact.verification_comment}</p>}
-            <h4>Employer verification record</h4>
+            <h4>ILO verification record</h4>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
               <label>Contact method<select value={form.method} onChange={e => updateForm(row.id,{method:e.target.value as ContactMethod})}>
                 <option value="phone_call">Official phone call</option><option value="official_email">Official company email</option><option value="physical_visit">Physical workplace visit</option><option value="official_letter">Official letter</option><option value="other">Other verified method</option>
@@ -197,16 +197,16 @@ export function PlacementVerificationPage() {
             </div>
             <label style={{display:"block",marginTop:12}}>Verification notes<textarea value={form.notes} onChange={e => updateForm(row.id,{notes:e.target.value})} placeholder="Record who you contacted, the response, and any checks performed." rows={3}/></label>
             <div className="profileActions">
-              <button className="primary" disabled={busy === row.id || !row.contact?.id || form.outcome !== "confirmed"} onClick={() => void decide(row, "approve")}>{busy === row.id ? "Saving…" : "Confirm employer and approve"}</button>
+              <button className="primary" disabled={busy === row.id || !row.contact?.id || form.outcome !== "confirmed"} onClick={() => void decide(row, "approve")}>{busy === row.id ? "Saving…" : "Approve placement"}</button>
               <button className="primary" disabled={busy === row.id || !row.contact?.id} onClick={() => void decide(row, "reject")}>Return / record failed verification</button>
             </div>
-            <p style={{fontSize:13,opacity:.8,marginTop:12}}>Approval is blocked unless the employer outcome is confirmed. Each decision is saved with the contact method, date, outcome, representative and officer's notes. Do not rely solely on the phone number supplied by the student.</p>
+            <p style={{fontSize:13,opacity:.8,marginTop:12}}>Approval is blocked unless the employer outcome is confirmed. Each decision is saved with the contact method, date, outcome, representative and officer's notes. The ILO must independently confirm the workplace details with the employer; do not rely solely on the phone number supplied by the student.</p>
           </section>
         );
       })}
       <section className="panel" style={{marginTop:20}}>
         <h2>Recent employer verification history</h2>
-        <p>Latest 100 recorded decisions. This history is visible only to active administrators.</p>
+        <p>Latest 100 recorded decisions. This history is visible only to active ILO officers and System Admins.</p>
         {auditRows.length === 0 ? <p>No verification decisions have been recorded yet.</p> : (
           <div style={{display:"grid",gap:12}}>
             {auditRows.map(record => (
