@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 function PasswordField({ value, onChange, placeholder }: { value:string; onChange:(v:string)=>void; placeholder:string }) {
   const [visible,setVisible]=useState(false);
-  return <div className="auth-password-wrap"><input type={visible?"text":"password"} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} required minLength={8} autoComplete="current-password"/><button type="button" className="auth-eye" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>;
+  return <div className="auth-password-wrap"><input type={visible?"text":"password"} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} required autoComplete="current-password"/><button type="button" className="auth-eye" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>;
 }
 
 export function AuthPages() {
@@ -97,7 +97,7 @@ export function AuthPages() {
           <button className="auth-submit" type="submit" disabled={loading}>{loading?"Please wait…":signup?"Create Account":forgot?"Send Reset Link":updatePassword?"Update Password":"Sign In"}</button>
         </form>
       </div>
-      {!forgot&&!updatePassword&&<p className="auth-switch">{signup?"Already have an account?":"Don't have an account?"} <a href={signup?"/login":"/signup"}>{signup?"Log In":"Sign Up"}</a></p>}
+      {!forgot&&!updatePassword&&<p className="auth-switch">{signup?"Already have an account?":"Accounts are created by the college administrator."} {signup&&<a href="/login">Log In</a>}</p>}
       {(forgot||updatePassword)&&<p className="auth-switch"><a href="/login">Back to Log In</a></p>}
     </div><footer className="auth-footer">© 2026 Obanda Global Tech Solutions. All rights reserved.</footer></section>
   </main>;
