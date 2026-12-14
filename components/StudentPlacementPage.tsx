@@ -7,7 +7,7 @@ type Row=Record<string,any>;
 function threeMonthEnd(start:string){
  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)) return "";
  const [year,month,day]=start.split("-").map(Number);
- const targetLastDay=new Date(Date.UTC(year,month+2,0)).getUTCDate();
+ const targetLastDay=new Date(Date.UTC(year,month+3,0)).getUTCDate();
  const target=Date.UTC(year,month-1+3,Math.min(day,targetLastDay));
  return new Date(target-86400000).toISOString().slice(0,10);
 }
