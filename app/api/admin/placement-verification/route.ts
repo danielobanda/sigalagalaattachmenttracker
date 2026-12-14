@@ -38,20 +38,58 @@ export async function GET(request: NextRequest) {
       authorized.admin.from("student_placement_confirmations")
         .select("id,placement_id,company_contact_name,company_contact_phone,institution_verified_at,verification_comment,created_at")
         .order("created_at", { ascending: false }),
-      authorized.admin.from("attachment_documents")\n        .select("id,student_id,placement_id,bucket_id,object_path,original_name,mime_type,status,created_at")\n        .order("created_at", { ascending: false }),\n      authorized.admin.from("placement_verification_audit")
+      authorized.admin.from("attachment_documents")
+        .select("id,student_id,placement_id,bucket_id,object_path,original_name,mime_type,status,created_at")
+        .order("created_at", { ascending: false }),
+      authorized.admin.from("placement_verification_audit")
         .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
         .order("created_at", { ascending: false }).limit(100),
     ]);
     if (placementsError || confirmationsError || documentsError || auditError) {
       console.error("ILO placement verification GET failed", { placementsError, confirmationsError, documentsError, auditError });
-      return NextResponse.json({ error: "Placement records or verification history could not be loaded." }, { status: 500 });
+      return NextResponse.json({ error: "Placement records or review history could not be loaded." }, { status: 500 });
     }
+
     const latest = new Map<string, any>();
-    for (const item of confirmations || []) if (!latest.has(item.placement_id)) latest.set(item.placement_id, item);
-    const docsByPlacement = new Map<string, any[]>();\n    for (const doc of documents || []) {\n      if (!doc.placement_id) continue;\n      const list = docsByPlacement.get(doc.placement_id) || [];\n      const { data: signed } = await authorized.admin.storage.from(doc.bucket_id).createSignedUrl(doc.object_path, 600);\n      list.push({ id: doc.id, original_name: doc.original_name, mime_type: doc.mime_type, status: doc.status, created_at: doc.created_at, signedUrl: signed?.signedUrl || null });\n      docsByPlacement.set(doc.placement_id, list);\n    }\n    const rows = (placements || []).map((placement: any) => ({ ...placement, contact: latest.get(placement.id) || null, documents: docsByPlacement.get(placement.id) || [] }));
-    return NextResponse.json({ placements: rows, records: audit || [] }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "Unable to load verification history." }, { status: 500 });
+    for (const item of confirmations || []) {
+      if (!latest.has(item.placement_id)) latest.set(item.placement_id, item);
+    }
+    const docsByPlacement = new Map<string, any[]>();
+    for (const doc of documents || []) {
+      if (!doc.placement_id) continue;
+      const list = docsByPlacement.get(doc.placement_id) || [];
+      const { data: signed } = await authorized.admin.storage.from(doc.bucket_id).createSignedUrl(doc.object_path, 600);
+      list.push({
+        id: doc.id,
+        original_name: doc.original_name,
+        mime_type: doc.mime_type,
+        status: doc.status,
+        created_at: doc.created_at,
+        signedUrl: signed?.signedUrl || null,
+      });
+      docsByPlacement.set(doc.placement_id, list);
+    }
+
+    // Only show actual student-submitted attachment placements.
+    // Students with no submitted placement confirmation are intentionally excluded.
+    const rows = (placements || [])
+      .filter((placement: any) => {
+        const submitted = latest.get(placement.id);
+        const companyName = placement.organizations?.name;
+        return Boolean(submitted && typeof companyName === "string" && companyName.trim().length > 0);
+      })
+      .map((placement: any) => ({
+        ...placement,
+        contact: latest.get(placement.id),
+        documents: docsByPlacement.get(placement.id) || [],
+      }));
+
+    return NextResponse.json({ placements: rows, records: audit || [] }, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    console.error("ILO placement verification GET exception", error);
+    return NextResponse.json({ error: "Unable to load placement review register." }, { status: 500 });
   }
 }
 
@@ -67,13 +105,22 @@ export async function POST(request: NextRequest) {
     if (!placementId || !confirmationId || !["approve", "reject"].includes(decision) || notes.length < 5) {
       return NextResponse.json({ error: "Select a placement, decision and review note of at least five characters." }, { status: 400 });
     }
+    const { data: submitted, error: confirmationError } = await authorized.admin.from("student_placement_confirmations")
+      .select("id").eq("id", confirmationId).eq("placement_id", placementId).maybeSingle();
+    if (confirmationError || !submitted) {
+      return NextResponse.json({ error: "This student has not submitted this placement for review." }, { status: 404 });
+    }
     const { data: placement, error: placementError } = await authorized.admin.from("placements")
-      .select("id,status").eq("id", placementId).maybeSingle();
-    if (placementError || !placement) return NextResponse.json({ error: "Placement record not found." }, { status: 404 });
+      .select("id,organizations(name)").eq("id", placementId).maybeSingle();
+    if (placementError || !placement || !placement.organizations?.name?.trim()) {
+      return NextResponse.json({ error: "A recorded attachment organisation is required before review." }, { status: 409 });
+    }
     if (decision === "approve") {
       const { count, error: docsError } = await authorized.admin.from("attachment_documents")
         .select("id", { count: "exact", head: true }).eq("placement_id", placementId);
-      if (docsError || !count) return NextResponse.json({ error: "Supporting placement documents must be uploaded before approval." }, { status: 409 });
+      if (docsError || !count) {
+        return NextResponse.json({ error: "Supporting placement documents must be uploaded before approval." }, { status: 409 });
+      }
     }
     const { data, error } = await authorized.admin.rpc("record_placement_verification", {
       p_placement_id: placementId,
@@ -89,7 +136,8 @@ export async function POST(request: NextRequest) {
     });
     if (error) return NextResponse.json({ error: error.message || "Could not save the placement review." }, { status: 409 });
     return NextResponse.json(data || { ok: true }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    console.error("ILO placement verification POST exception", error);
     return NextResponse.json({ error: "Unable to process placement review. Please try again." }, { status: 500 });
   }
 }
