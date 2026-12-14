@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, student: data, message: "Student pre-registered. They can now complete signup using this admission number and the same email." }, { status: 201 });
     }
 
-    const allowedRoles = ["hod", "supervisor", "industrial_supervisor"];
+    const allowedRoles = ["hod", "supervisor", "industrial_supervisor", "ilo"];
     const role = typeof body?.role === "string" ? body.role : "";
     if (kind !== "staff" || !allowedRoles.includes(role)) {
       return NextResponse.json({ error: "Choose a permitted staff role. System Admin accounts cannot be created here." }, { status: 400 });

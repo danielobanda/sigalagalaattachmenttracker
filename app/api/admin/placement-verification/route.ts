@@ -21,8 +21,8 @@ async function getAuthorizedAdmin(request: NextRequest) {
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: actor, error: actorError } = await admin.from("profiles")
     .select("id,role,is_active").eq("id", auth.user.id).maybeSingle();
-  if (actorError || !actor?.is_active || actor.role !== "admin") {
-    return { response: NextResponse.json({ error: "Only an active Attachment Office administrator can access placement verification." }, { status: 403 }) };
+  if (actorError || !actor?.is_active || !["admin", "ilo"].includes(actor.role)) {
+    return { response: NextResponse.json({ error: "Only an active ILO officer or System Admin can access placement verification." }, { status: 403 }) };
   }
   return { admin, actorId: auth.user.id };
 }
@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: actor, error: actorError } = await admin.from("profiles")
       .select("id,role,is_active").eq("id", auth.user.id).maybeSingle();
-    if (actorError || !actor?.is_active || actor.role !== "admin") {
-      return NextResponse.json({ error: "Only an active Attachment Office administrator can verify placements." }, { status: 403 });
+    if (actorError || !actor?.is_active || !["admin", "ilo"].includes(actor.role)) {
+      return NextResponse.json({ error: "Only an active ILO officer or System Admin can verify placements." }, { status: 403 });
     }
 
     const body = await request.json();
