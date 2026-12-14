@@ -8,7 +8,16 @@ import { CalendarDays, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, Qr
 type Entry = { id: string; entry_date: string; tasks: string; skills: string[]; status: string; reviewer_comment?: string | null };
 type Photo = { id: string; logbook_entry_id: string; original_name: string; object_path: string };
 
-const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const todayKey = () => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
 const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 
@@ -29,6 +38,7 @@ export function StudentLogbookPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [submitNotice, setSubmitNotice] = useState("");
   const [qr, setQr] = useState<{ dataUrl: string; expiresAt: string; startDate: string; endDate: string; reused: boolean } | null>(null);
   const [qrBusy, setQrBusy] = useState("");
   const [attendance, setAttendance] = useState<{id:string;checked_in_at:string;latitude:number|null;longitude:number|null}[]>([]);
@@ -47,7 +57,10 @@ export function StudentLogbookPage() {
     const { data: confirmation } = placement?.id ? await supabase.from("student_placement_confirmations").select("company_contact_name,company_contact_phone").eq("placement_id", placement.id).eq("student_id", student.id).not("institution_verified_at","is",null).order("created_at",{ascending:false}).limit(1).maybeSingle() : {data:null};
     setStudentDetails({name:student.full_name||"",admissionNumber:student.admission_number||"",course:student.course||"",department:student.department||"",company:(placement as any)?.organizations?.name||"",supervisor:confirmation?.company_contact_name||"",supervisorPhone:confirmation?.company_contact_phone||""});
     setPlacementId(placement?.id || null);
-    setPlacementPeriod(placement?.start_date && placement?.end_date ? {startDate:placement.start_date,endDate:placement.end_date} : null);
+    const period = placement?.start_date && placement?.end_date
+      ? { startDate: placement.start_date, endDate: placement.end_date }
+      : null;
+    setPlacementPeriod(period);
     const { data: attendanceRows } = await supabase.from("attendance_checkins").select("id,checked_in_at,latitude,longitude").eq("student_id", student.id).order("checked_in_at", {ascending:false}).limit(30);
     const attendanceList=(attendanceRows||[]) as {id:string;checked_in_at:string;latitude:number|null;longitude:number|null}[];
     setAttendance(attendanceList);
@@ -56,6 +69,34 @@ export function StudentLogbookPage() {
     if (error) { setNotice("Your logbook records could not be loaded: " + error.message); setLoading(false); return; }
     const list = (rows || []) as Entry[];
     setEntries(list);
+
+    // Open the calendar on a usable date inside the approved attachment period.
+    // This also supports students completing entries after the placement end date.
+    if (period) {
+      const today = todayKey();
+      const lastAllowedDate = period.endDate < today ? period.endDate : today;
+      let focusDate = period.startDate;
+
+      if (lastAllowedDate >= period.startDate) {
+        focusDate = lastAllowedDate;
+        const submitted = new Set(list.map((entry) => entry.entry_date));
+        const cursor = new Date(`${lastAllowedDate}T12:00:00`);
+        const firstDate = new Date(`${period.startDate}T12:00:00`);
+
+        while (cursor >= firstDate) {
+          const candidate = dateKey(cursor);
+          if (!submitted.has(candidate)) {
+            focusDate = candidate;
+            break;
+          }
+          cursor.setDate(cursor.getDate() - 1);
+        }
+      }
+
+      setSelectedDate(focusDate);
+      setMonth(new Date(`${focusDate}T12:00:00`));
+    }
+
     if (list.length) {
       const { data: docs } = await supabase.from("attachment_documents").select("id,logbook_entry_id,original_name,object_path").eq("student_id", student.id).eq("document_type", "Work evidence photo").in("logbook_entry_id", list.map(x => x.id));
       setPhotos((docs || []) as Photo[]);
@@ -82,13 +123,26 @@ export function StudentLogbookPage() {
   }
 
   async function submitEntry() {
-    if (!task.trim()) { setNotice("Describe the work or learning activity for the selected date."); return; }
-    if (selectedDate > todayKey()) { setNotice("You cannot submit a logbook entry for a future date."); return; }
-    if (!placementPeriod || selectedDate < placementPeriod.startDate || selectedDate > placementPeriod.endDate) { setNotice("Choose a date within your approved three-month attachment period."); return; }
-    if (entries.some(e => e.entry_date === selectedDate)) { setNotice("A logbook entry already exists for this date. Select another date."); return; }
-    setBusy(true); setNotice("");
-    const supabase = createClient();
+    const report = (message: string) => setSubmitNotice(message);
+
+    if (busy) return;
+    if (!task.trim()) { report("Describe the work or learning activity for the selected date."); return; }
+    if (!studentId || !userId) { report("Your student account is not fully loaded. Refresh the page and sign in again."); return; }
+    if (!placementId || !placementPeriod) { report("Your approved attachment dates are not available yet. Contact the Attachment Office."); return; }
+    if (selectedDate > todayKey()) { report("You cannot submit a logbook entry for a future date."); return; }
+    if (selectedDate < placementPeriod.startDate || selectedDate > placementPeriod.endDate) {
+      report("Choose a date within your approved three-month attachment period.");
+      return;
+    }
+    if (entries.some(e => e.entry_date === selectedDate)) {
+      report("A logbook entry already exists for this date. Select another date.");
+      return;
+    }
+
+    setBusy(true);
+    setSubmitNotice("");
     try {
+      const supabase = createClient();
       const { data: created, error } = await supabase.from("logbook_entries").insert({
         student_id: studentId, placement_id: placementId, entry_date: selectedDate,
         tasks: task.trim(), skills: skill.trim() ? [skill.trim()] : [],
@@ -111,14 +165,17 @@ export function StudentLogbookPage() {
         if (documentError || !document) throw new Error("Logbook saved, but photo details could not be recorded: " + (documentError?.message || "Unknown error"));
         uploaded.push(document as Photo);
       }
+
       setEntries(current => [created as Entry, ...current]);
       setPhotos(current => [...uploaded, ...current]);
       setTask(""); setSkill(""); setReflection(""); setFiles([]);
-      setNotice("Daily learning entry submitted" + (uploaded.length ? ` with ${uploaded.length} photo(s).` : "."));
+      report("Daily learning entry submitted" + (uploaded.length ? ` with ${uploaded.length} photo(s).` : "."));
     } catch (error: any) {
-      setNotice(error?.message || "Unable to submit this logbook entry.");
-      await load();
-    } finally { setBusy(false); }
+      report(error?.message || "Unable to submit this logbook entry.");
+      try { await load(); } catch { /* Keep the original submission error visible. */ }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function checkInAtWorkplace() {
@@ -206,7 +263,8 @@ export function StudentLogbookPage() {
         <label style={s.label}>Skill / area practised <input value={skill} onChange={e=>setSkill(e.target.value)} placeholder="e.g. Network configuration, customer service…" style={s.input}/></label>
         <label style={s.label}>What did you learn? <textarea value={reflection} onChange={e=>setReflection(e.target.value)} rows={3} maxLength={3000} placeholder="Briefly explain the knowledge or skills gained…" style={s.textarea}/></label>
         <div style={s.label}><span>Daily activity photos</span><label style={s.upload}><Upload size={18}/><span>{files.length ? `${files.length} photo(s) selected` : "Choose photos from your phone"}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>chooseFiles(e.target.files)} style={{display:"none"}}/></label><small style={s.muted}>JPG, PNG or WEBP · Maximum 10 MB per photo · Up to 5 photos</small>{files.length>0&&<div style={s.fileList}>{files.map((f,i)=><span key={i}><ImageIcon size={14}/>{f.name}<button type="button" onClick={()=>setFiles(current=>current.filter((_,n)=>n!==i))}><X size={13}/></button></span>)}</div>}</div>
-        <button disabled={busy} onClick={submitEntry} style={{...s.submit,opacity:busy?.65:1}}>{busy?<><Loader2 size={16}/> Submitting…</>: "Submit Daily Logbook"}</button>
+        <button type="button" disabled={busy} onClick={() => void submitEntry()} style={{...s.submit,opacity:busy?.65:1}}>{busy?<><Loader2 size={16}/> Submitting…</>: "Submit Daily Logbook"}</button>
+        {submitNotice && <div role="status" aria-live="polite" style={s.notice}>{submitNotice}</div>}
       </div>}
     </section>
     <section id="submitted-logbooks" style={s.panel}>
