@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
-import { CalendarDays, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, QrCode, Download, CheckCircle2, Clock3, X, Loader2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, QrCode, Download, CheckCircle2, Clock3, X, Loader2, MapPin, Check, Navigation } from "lucide-react";
 
 type Entry = { id: string; entry_date: string; tasks: string; skills: string[]; status: string; reviewer_comment?: string | null };
 type Photo = { id: string; logbook_entry_id: string; original_name: string; object_path: string };
@@ -31,6 +31,9 @@ export function StudentLogbookPage() {
   const [notice, setNotice] = useState("");
   const [qr, setQr] = useState<{ dataUrl: string; expiresAt: string; startDate: string; endDate: string; reused: boolean } | null>(null);
   const [qrBusy, setQrBusy] = useState("");
+  const [attendance, setAttendance] = useState<{id:string;checked_in_at:string;latitude:number|null;longitude:number|null}[]>([]);
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkedInToday, setCheckedInToday] = useState(false);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -45,6 +48,10 @@ export function StudentLogbookPage() {
     setStudentDetails({name:student.full_name||"",admissionNumber:student.admission_number||"",course:student.course||"",department:student.department||"",company:(placement as any)?.organizations?.name||"",supervisor:confirmation?.company_contact_name||"",supervisorPhone:confirmation?.company_contact_phone||""});
     setPlacementId(placement?.id || null);
     setPlacementPeriod(placement?.start_date && placement?.end_date ? {startDate:placement.start_date,endDate:placement.end_date} : null);
+    const { data: attendanceRows } = await supabase.from("attendance_checkins").select("id,checked_in_at,latitude,longitude").eq("student_id", student.id).order("checked_in_at", {ascending:false}).limit(30);
+    const attendanceList=(attendanceRows||[]) as {id:string;checked_in_at:string;latitude:number|null;longitude:number|null}[];
+    setAttendance(attendanceList);
+    setCheckedInToday(attendanceList.some(row=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(row.checked_in_at))===todayKey()));
     const { data: rows, error } = await supabase.from("logbook_entries").select("id,entry_date,tasks,skills,status,reviewer_comment").eq("student_id", student.id).order("entry_date", { ascending: false });
     if (error) { setNotice("Your logbook records could not be loaded: " + error.message); setLoading(false); return; }
     const list = (rows || []) as Entry[];
@@ -114,6 +121,30 @@ export function StudentLogbookPage() {
     } finally { setBusy(false); }
   }
 
+  async function checkInAtWorkplace() {
+    if(checkInBusy||checkedInToday)return;
+    if(!placementId||!placementPeriod){setNotice("Workplace check-in becomes available after your placement is approved by the ILO.");return;}
+    if(!navigator.geolocation){setNotice("Location services are not available on this device.");return;}
+    setCheckInBusy(true);setNotice("");
+    navigator.geolocation.getCurrentPosition(async position=>{
+      try{
+        const supabase=createClient();
+        const {data:created,error}=await supabase.from("attendance_checkins").insert({
+          student_id:studentId,placement_id:placementId,latitude:position.coords.latitude,
+          longitude:position.coords.longitude,checked_in_at:new Date().toISOString()
+        }).select("id,checked_in_at,latitude,longitude").single();
+        if(error)throw error;
+        setAttendance(current=>[created as any,...current]);
+        setCheckedInToday(true);
+        setNotice("Your workplace check-in has been recorded successfully.");
+      }catch(error:any){setNotice(error?.message||"Unable to record your workplace check-in.");}
+      finally{setCheckInBusy(false);}
+    },()=>{
+      setNotice("Location permission is required. Allow location access in your browser and try again.");
+      setCheckInBusy(false);
+    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  }
+
   async function createQr() {
     setQrBusy("placement"); setNotice("");
     try {
@@ -173,7 +204,16 @@ export function StudentLogbookPage() {
         <div style={s.entryTop}><div><b>{new Date(entry.entry_date+"T12:00:00").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"})}</b><p>{entry.tasks}</p><small>{photos.filter(p=>p.logbook_entry_id===entry.id).length} photo(s) · {(entry.skills||[]).join(", ")||"No skill tag"}</small></div><span style={s.status}>{entry.status}</span></div>
       </article>)}</div> : <p style={s.empty}>No logbook entries submitted yet. Select a date on the calendar to begin.</p>}
     </section>
-    <section style={s.panel}><h2 style={s.h2}>Workplace Check-in</h2><p style={s.muted}>Your location-based workplace attendance check-in is available from your student dashboard. Logbook entries and photo evidence are recorded separately here.</p></section>
+    <section style={s.panel}>
+      <div style={s.panelHead}><div><h2 style={s.h2}><MapPin size={19}/> Workplace Check-in</h2><p style={s.muted}>Record your attendance at your attachment workplace using your device location.</p></div><span style={{...s.status,...(checkedInToday?{background:"#dcfce7",color:"#166534"}:{background:"#fff7ed",color:"#9a3412"})}}>{checkedInToday?"Checked in today":"Not checked in"}</span></div>
+      <div style={s.checkinBox}>
+        <div style={s.checkinIcon}>{checkedInToday?<CheckCircle2 size={25}/>:<Navigation size={25}/>}</div>
+        <div style={{flex:1,minWidth:0}}><b style={{display:"block",fontSize:15}}>{checkedInToday?"Attendance recorded for today":"Start your workday"}</b><p style={s.muted}>{checkedInToday?"Your check-in has been saved with the time and location. You can check in once per day.":"When you arrive at your workplace, allow location access and tap the button to record your attendance."}</p></div>
+        <button type="button" disabled={checkInBusy||checkedInToday||!placementPeriod} onClick={()=>void checkInAtWorkplace()} style={{...s.submit,opacity:checkInBusy||checkedInToday||!placementPeriod?.65:1}}>{checkInBusy?<><Loader2 size={16}/> Checking in…</>:checkedInToday?"Already checked in":"Check in now"}</button>
+      </div>
+      {!placementPeriod&&<p style={s.empty}>Check-in will be enabled after your placement is approved and the attachment period is confirmed.</p>}
+      <div style={{marginTop:18}}><b style={{fontSize:13}}>Recent attendance</b>{attendance.length?<div style={s.entries}>{attendance.slice(0,7).map(item=><div key={item.id} style={s.attendanceRow}><span><CheckCircle2 size={15}/>{new Date(item.checked_in_at).toLocaleDateString("en-KE",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</span><small>{new Date(item.checked_in_at).toLocaleTimeString("en-KE",{hour:"2-digit",minute:"2-digit"})}</small><b>Recorded</b></div>)}</div>:<p style={s.empty}>No attendance check-ins recorded yet.</p>}</div>
+    </section>
   </div>;
 }
 
@@ -215,6 +255,9 @@ const s: Record<string, React.CSSProperties> = {
   entryTop:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12},
   qrButton:{display:"inline-flex",alignItems:"center",gap:8,marginTop:12,border:"1px solid #1d4f91",background:"#eff6ff",color:"#1d4f91",borderRadius:8,padding:"9px 12px",fontWeight:800,cursor:"pointer"},
   qrPanel:{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap",marginTop:14,padding:14,background:"#f8fafc",borderRadius:10},
+  checkinBox:{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap",marginTop:16,padding:16,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:12},
+  checkinIcon:{width:48,height:48,display:"grid",placeItems:"center",background:"#e0ecff",color:"#1d4f91",borderRadius:12,flexShrink:0},
+  attendanceRow:{display:"flex",alignItems:"center",gap:12,padding:"10px 0",borderBottom:"1px solid #eef2f7",fontSize:12},
   download:{display:"inline-flex",alignItems:"center",gap:7,marginTop:10,color:"#1d4f91",fontWeight:800,textDecoration:"none"},
   empty:{fontSize:13,color:"#94a3b8",margin:"18px 0 0"},
 };
