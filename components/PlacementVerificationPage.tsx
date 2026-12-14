@@ -56,47 +56,22 @@ export function PlacementVerificationPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setNotice("");
-    const supabase = createClient();
-    const { data: placements, error } = await supabase.from("placements")
-      .select("id,status,start_date,end_date,students(full_name,admission_number,course),organizations(name,physical_address)")
-      .order("created_at", { ascending: false });
-    if (error) {
-      setNotice("Placement records could not be loaded. Check ILO permissions.");
-      setRows([]);
-      setLoading(false);
-      return;
-    }
-    const ids = (placements || []).map((p: any) => p.id);
-    const { data: confirmations, error: confirmationError } = ids.length
-      ? await supabase.from("student_placement_confirmations")
-          .select("id,placement_id,company_contact_name,company_contact_phone,institution_verified_at,verification_comment,created_at")
-          .in("placement_id", ids).order("created_at", { ascending: false })
-      : { data: [], error: null };
-    if (confirmationError) {
-      setNotice("Supervisor submissions could not be loaded. Check ILO permissions.");
-      setRows([]);
-      setLoading(false);
-      return;
-    }
-    const latest = new Map<string, any>();
-    for (const item of confirmations || []) if (!latest.has(item.placement_id)) latest.set(item.placement_id, item);
-    const mapped = (placements || []).map((p: any) => ({ ...p, contact: latest.get(p.id) || null }));
-    setRows(mapped);
-    setForms(current => {
-      const next = { ...current };
-      for (const row of mapped) if (!next[row.id]) next[row.id] = newForm();
-      return next;
-    });
     try {
-      const historyResponse = await fetch("/api/admin/placement-verification", { cache: "no-store" });
-      if (historyResponse.ok) {
-        const history = await historyResponse.json();
-        setAuditRows(Array.isArray(history.records) ? history.records : []);
-      } else {
-        setNotice("Placement submissions loaded, but verification history could not be retrieved.");
-      }
-    } catch {
-      setNotice("Placement submissions loaded, but verification history could not be retrieved.");
+      const response = await fetch("/api/admin/placement-verification", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Placement verification could not be loaded.");
+      const mapped = Array.isArray(result.placements) ? result.placements as PlacementRow[] : [];
+      setRows(mapped);
+      setAuditRows(Array.isArray(result.records) ? result.records as AuditRow[] : []);
+      setForms(current => {
+        const next = { ...current };
+        for (const row of mapped) if (!next[row.id]) next[row.id] = newForm();
+        return next;
+      });
+    } catch (error: any) {
+      setRows([]);
+      setAuditRows([]);
+      setNotice(error?.message || "Placement verification could not be loaded.");
     }
     setLoading(false);
   }, []);
