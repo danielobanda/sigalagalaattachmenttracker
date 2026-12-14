@@ -12,7 +12,7 @@ function PasswordField({ value, onChange, placeholder }: { value:string; onChang
 export function AuthPages() {
   const pathname=usePathname();
   const router=useRouter();
-  const signup=pathname==="/signup";
+  const signup=false;
   const forgot=pathname==="/forgot-password";
   const updatePassword=pathname==="/update-password";
   const [username,setUsername]=useState("");
