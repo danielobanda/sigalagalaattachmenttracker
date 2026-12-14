@@ -31,14 +31,25 @@ export async function GET(request: NextRequest) {
   try {
     const authorized = await getAuthorizedAdmin(request);
     if ("response" in authorized) return authorized.response;
-    const { data, error } = await authorized.admin.from("placement_verification_audit")
-      .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) {
-      return NextResponse.json({ error: "Verification history could not be loaded." }, { status: 500 });
+    const [{ data: placements, error: placementsError }, { data: confirmations, error: confirmationsError }, { data: audit, error: auditError }] = await Promise.all([
+      authorized.admin.from("placements")
+        .select("id,status,start_date,end_date,created_at,students(full_name,admission_number,course),organizations(name,physical_address)")
+        .order("created_at", { ascending: false }),
+      authorized.admin.from("student_placement_confirmations")
+        .select("id,placement_id,company_contact_name,company_contact_phone,institution_verified_at,verification_comment,created_at")
+        .order("created_at", { ascending: false }),
+      authorized.admin.from("placement_verification_audit")
+        .select("id,placement_id,decision,contact_method,contact_outcome,contacted_at,employer_contact_name,employer_contact_phone,notes,verified_by,created_at")
+        .order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (placementsError || confirmationsError || auditError) {
+      console.error("ILO placement verification GET failed", { placementsError, confirmationsError, auditError });
+      return NextResponse.json({ error: "Placement records or verification history could not be loaded." }, { status: 500 });
     }
-    return NextResponse.json({ records: data || [] });
+    const latest = new Map<string, any>();
+    for (const item of confirmations || []) if (!latest.has(item.placement_id)) latest.set(item.placement_id, item);
+    const rows = (placements || []).map((placement: any) => ({ ...placement, contact: latest.get(placement.id) || null }));
+    return NextResponse.json({ placements: rows, records: audit || [] }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Unable to load verification history." }, { status: 500 });
   }
