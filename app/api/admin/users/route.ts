@@ -59,57 +59,51 @@ export async function POST(request: NextRequest) {
     if (password.length < 6) {
       return NextResponse.json({ error: "This identifier is shorter than 6 characters. Enter an initial password of at least 6 characters; the official identifier will remain unchanged as the username." }, { status: 400 });
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: "Enter a valid official email address." }, { status: 400 });
-    }
+    const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
+    const { data: existingStudent } = await auth.admin.from("students").select("id,profile_id").eq("admission_number", username).maybeSingle();
+    if (existing || (existingStudent && existingStudent.profile_id)) return NextResponse.json({ error: "That username or admission number already has a portal account." }, { status: 409 });
 
     if (kind === "student") {
       const course = typeof body?.course === "string" ? body.course.trim() : "";
-      if (!course) return NextResponse.json({ error: "Student account creation requires a course or programme." }, { status: 400 });
-      const { data: existingStudent, error: studentLookupError } = await auth.admin.from("students")
-        .select("id,profile_id").eq("admission_number", username).maybeSingle();
-      if (studentLookupError) return NextResponse.json({ error: "Could not verify the student record." }, { status: 500 });
-      if (existingStudent?.profile_id) return NextResponse.json({ error: "That student already has a linked portal account." }, { status: 409 });
-      const { data: existingProfile } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
-      if (existingProfile) return NextResponse.json({ error: "That username is already assigned to a portal account." }, { status: 409 });
-
-      let studentId = existingStudent?.id;
-      if (existingStudent) {
-        const { error } = await auth.admin.from("students").update({
-          full_name: fullName, email, course, department_id: departmentId, phone: phone || null,
-          academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
-        }).eq("id", studentId);
-        if (error) return NextResponse.json({ error: "The existing student record could not be updated." }, { status: 400 });
-      } else {
-        const { data, error } = await auth.admin.from("students").insert({
-          admission_number: username, full_name: fullName, email, course, department_id: departmentId,
-          phone: phone || null, academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
-        }).select("id").single();
-        if (error || !data) return NextResponse.json({ error: error?.code === "23505" ? "That admission number is already registered." : "Student record creation failed." }, { status: 400 });
-        studentId = data.id;
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !course) {
+        return NextResponse.json({ error: "Student pre-registration requires a valid email address and course." }, { status: 400 });
       }
+      const studentValues = {
+        admission_number: username, full_name: fullName, email, course,
+        department_id: departmentId, phone: phone || null,
+        academic_year: typeof body?.academicYear === "string" ? body.academicYear.trim() : "2026/2027",
+      };
+      const studentQuery = existingStudent
+        ? auth.admin.from("students").update(studentValues).eq("id", existingStudent.id).is("profile_id", null)
+        : auth.admin.from("students").insert(studentValues);
+      const { data: student, error: studentError } = await studentQuery
+        .select("id,admission_number,full_name,email,course,department_id,profile_id").single();
+      if (studentError || !student) return NextResponse.json({ error: studentError?.code === "23505" ? "That admission number is already registered." : "Student account could not be prepared." }, { status: 400 });
 
+      // The database auth trigger verifies that this admission number and email
+      // match the institution-created student record, then links the profile.
       const { data: created, error: createError } = await auth.admin.auth.admin.createUser({
         email, password, email_confirm: true,
         user_metadata: { username, full_name: fullName },
       });
       if (createError || !created.user) {
-        if (!existingStudent && studentId) await auth.admin.from("students").delete().eq("id", studentId);
+        if (!existingStudent) await auth.admin.from("students").delete().eq("id", student.id);
         const message = createError?.message || "Supabase Auth did not return a user.";
-        if (createError?.code === "email_exists" || /already.*(registered|exists|used)/i.test(message)) {
-          return NextResponse.json({ error: "This email is already registered in Supabase Auth. Use the existing account recovery process or a different official email." }, { status: 409 });
-        }
-        return NextResponse.json({ error: "Student login account could not be created: " + message }, { status: 400 });
+        return NextResponse.json({ error: /email.*already.*(registered|exists|used)|user.*already.*exists/i.test(message)
+          ? "This email is already registered in Supabase Auth. Recover that account or use the correct existing account."
+          : "Student account creation failed: " + message }, { status: 400 });
       }
 
-      const { data: linked } = await auth.admin.from("students").select("profile_id").eq("id", studentId).maybeSingle();
-      if (!linked?.profile_id || linked.profile_id !== created.user.id) {
+      const { data: linkedStudent, error: linkError } = await auth.admin.from("students")
+        .select("id,admission_number,full_name,email,course,department_id,profile_id")
+        .eq("id", student.id).single();
+      if (linkError || linkedStudent?.profile_id !== created.user.id) {
         await auth.admin.auth.admin.deleteUser(created.user.id);
-        if (!existingStudent && studentId) await auth.admin.from("students").delete().eq("id", studentId);
-        return NextResponse.json({ error: "The student login was created but could not be linked to the student record. The incomplete login was rolled back." }, { status: 500 });
+        if (!existingStudent) await auth.admin.from("students").delete().eq("id", student.id);
+        return NextResponse.json({ error: "Student account could not be linked to the register; the incomplete account was rolled back." }, { status: 500 });
       }
-      await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_account_created", entity_table: "students", entity_id: studentId, metadata: { admission_number: username } });
-      return NextResponse.json({ ok: true, student: { id: studentId, profile_id: created.user.id, admission_number: username, full_name: fullName, email }, message: "Student account created. Username and initial password are the admission number. Password changes are optional." }, { status: 201 });
+      await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_account_created", entity_table: "students", entity_id: student.id, metadata: { admission_number: username } });
+      return NextResponse.json({ ok: true, student: linkedStudent, message: "Student account created. Use the admission number as both username and initial password. Changing the password is optional." }, { status: 201 });
     }
 
     const allowedRoles = ["hod", "supervisor", "industrial_supervisor", "ilo"];
@@ -117,11 +111,15 @@ export async function POST(request: NextRequest) {
     if (kind !== "staff" || !allowedRoles.includes(role)) {
       return NextResponse.json({ error: "Choose a permitted staff role. System Admin accounts cannot be created here." }, { status: 400 });
     }
-    const { data: existing } = await auth.admin.from("profiles").select("id").eq("username", username).maybeSingle();
-    if (existing) return NextResponse.json({ error: "That employee number is already assigned to a portal account." }, { status: 409 });
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "A valid staff email address is required." }, { status: 400 });
+    }
     const { data: duplicateEmail } = await auth.admin.from("profiles").select("id").eq("contact_email", email).maybeSingle();
     if (duplicateEmail) return NextResponse.json({ error: "That email is already linked to a portal account." }, { status: 409 });
 
+    // The Auth trigger cannot rely on app_metadata during createUser. Reserve
+    // a one-time token server-side so only this authorized admin request can
+    // provision the selected staff role.
     const bootstrapToken = randomBytes(32).toString("base64url");
     const { error: reservationError } = await auth.admin.rpc("reserve_staff_account_bootstrap", {
       p_email: email, p_token: bootstrapToken, p_role: role,
@@ -144,13 +142,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Staff account creation failed: " + message }, { status: 400 });
     }
 
+    // Set trusted role metadata only after Auth creation and remove the
+    // one-time handoff token from user-editable metadata.
     const { error: metadataError } = await auth.admin.auth.admin.updateUserById(created.user.id, {
       app_metadata: { portal_role: role },
       user_metadata: { username, full_name: fullName },
     });
     if (metadataError) {
+      console.error("Staff Auth metadata finalization failed", metadataError);
       await auth.admin.auth.admin.deleteUser(created.user.id);
-      return NextResponse.json({ error: "The staff account could not be secured; the incomplete account was rolled back." }, { status: 500 });
+      return NextResponse.json({ error: "The staff account could not be secured after creation; the incomplete account was rolled back." }, { status: 500 });
     }
 
     const { data: savedProfile, error: profileError } = await auth.admin.from("profiles").update({
@@ -158,17 +159,18 @@ export async function POST(request: NextRequest) {
       department_id: departmentId, is_active: true,
     }).eq("id", created.user.id).select("id").maybeSingle();
     if (profileError || !savedProfile) {
+      console.error("Staff profile finalization failed", profileError);
       await auth.admin.auth.admin.deleteUser(created.user.id);
       return NextResponse.json({ error: "The staff profile could not be completed; the incomplete Auth account was rolled back." }, { status: 500 });
     }
 
     await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "staff_account_created", entity_table: "profiles", entity_id: created.user.id, metadata: { username, role } });
-    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, message: "Staff account created. The employee number is the username and initial password. Password changes are optional." }, { status: 201 });
-  } catch (error) {
-    console.error("Account provisioning failed", error);
+    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, message: "Staff account created. Use the employee number as both username and initial password. Changing the password is optional." }, { status: 201 });
+  } catch {
     return NextResponse.json({ error: "Unable to create this account right now." }, { status: 500 });
   }
 }
+
 export async function PATCH(request: NextRequest) {
   try {
     const auth = await authorize();
