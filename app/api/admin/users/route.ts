@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Student account could not be linked to the register; the incomplete account was rolled back." }, { status: 500 });
       }
       await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "student_account_created", entity_table: "students", entity_id: student.id, metadata: { admission_number: username } });
-      return NextResponse.json({ ok: true, student: linkedStudent, message: "Student account created. Use the admission number as both username and initial password. Changing the password is optional." }, { status: 201 });
+      return NextResponse.json({ ok: true, student: linkedStudent, message: username.length >= 6 ? "Student account created. Use the admission number as both username and initial password. Changing the password is optional." : "Student account created. Use the admission number as your username and the initial password you provided. Changing the password is optional." }, { status: 201 });
     }
 
     const allowedRoles = ["hod", "supervisor", "industrial_supervisor", "ilo"];
@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
     }
 
     await auth.admin.from("audit_logs").insert({ actor_id: auth.user.id, action: "staff_account_created", entity_table: "profiles", entity_id: created.user.id, metadata: { username, role } });
-    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, message: "Staff account created. Use the employee number as both username and initial password. Changing the password is optional." }, { status: 201 });
+    return NextResponse.json({ ok: true, user: { id: created.user.id, username, full_name: fullName, role, contact_email: email }, message: username.length >= 6 ? "Staff account created. Use the employee number as both username and initial password. Changing the password is optional." : "Staff account created. Use the employee number as your username and the initial password you provided. Changing the password is optional." }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Unable to create this account right now." }, { status: 500 });
   }
