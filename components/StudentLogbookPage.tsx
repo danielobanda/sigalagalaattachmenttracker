@@ -128,7 +128,7 @@ export function StudentLogbookPage() {
 
   function downloadSupervisorPass() {
     if (!qr) return;
-    const w = window.open("", "_blank", "noopener,noreferrer");
+    const w = window.open("", "_blank");
     if (!w) { setNotice("Allow pop-ups to open the printable supervisor pass."); return; }
     const esc = (v:string) => v.replace(/[&<>\"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch] || ch));
     const field = (label:string,value:string) => `<div class="field"><small>${label}</small><b>${esc(value || "Not recorded")}</b></div>`;
