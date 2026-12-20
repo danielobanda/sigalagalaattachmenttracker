@@ -447,3 +447,29 @@
 .dangerAction:disabled{opacity:.55;cursor:not-allowed}
 .weeklyLogPage .secondaryAction{margin:8px 0}
 @media(max-width:640px){.pageShell{padding:18px 12px}.pageHeading{align-items:flex-start;flex-direction:column}.formGrid{grid-template-columns:1fr}.weekProgress{grid-template-columns:repeat(2,minmax(0,1fr))}.weeklyLogPage .panel{padding:14px}}
+
+
+/* Final attachment report editor and A4 print output */
+.reportEditor{display:grid;gap:7px;margin:14px 0;font-size:11px;font-weight:700;color:#526257}
+.reportEditor textarea{width:100%;border:1px solid #dce3dd;padding:11px;border-radius:3px;font:12px Arial,sans-serif;resize:vertical}
+.printReport{display:none}
+@media print{
+ @page{size:A4;margin:22mm 20mm}
+ html,body{background:#fff!important;color:#000!important}
+ body{font-family:"Times New Roman",Times,serif!important;font-size:12pt!important;line-height:1.5!important}
+ .noPrint,.siteHeader,.sidebar,.mobileNav,.footer,.pageHeading{display:none!important}
+ .pageShell,.finalReportPage{display:block!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}
+ .finalReportPage>.panel,.finalReportPage>.complianceNotice{display:none!important}
+ .printReport{display:block!important;font-family:"Times New Roman",Times,serif!important;font-size:12pt!important;line-height:1.5!important;color:#000!important}
+ .printReport h1{font-size:14pt!important;text-align:center!important;margin:0 0 18pt!important}
+ .printReport h2{font-size:12pt!important}
+ .printReport p,.printReport li{font-size:12pt!important;line-height:1.5!important;text-align:justify!important;white-space:pre-wrap}
+ .printCover{min-height:245mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;page-break-after:always}
+ .printCover img{width:90px;height:90px;object-fit:contain;margin-bottom:22pt}
+ .printCover h1{margin-bottom:35pt!important}
+ .printCover h2{margin-bottom:40pt!important}
+ .printPage{page-break-before:always;break-before:page;min-height:240mm}
+ .printPage h1{margin-bottom:22pt!important}
+ .printLog{margin:12pt 0;page-break-inside:avoid}
+ .printLog h3{font-size:12pt;margin:0 0 6pt}
+}
