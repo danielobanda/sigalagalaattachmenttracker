@@ -22,6 +22,7 @@ export async function POST(request:NextRequest){
   const stampMimeType=typeof body.stampMimeType==="string"?body.stampMimeType:"";
   const stampSize=Number(body.stampSize)||0;
   if(!placementId||signature.length<2||signature.length>160||comments.length>3000||keys.some(k=>!Number.isInteger(scores[k])||scores[k]<0||scores[k]>20))return NextResponse.json({error:"Enter a signature and a score from 0 to 20 for each assessment category."},{status:400});
+  if(!stampUrl)return NextResponse.json({error:"Upload the official college assessor stamp."},{status:400});
   if(stampUrl&&(!stampUrl.startsWith(c.user.id+"/")||stampUrl.includes("..")||!["image/png","image/jpeg","image/webp"].includes(stampMimeType)||stampSize<1||stampSize>5*1024*1024||!stampName))return NextResponse.json({error:"Upload a valid image stamp up to 5 MB."},{status:400});
   const {data:placement}=await c.db.from("placements").select("id,student_id,academic_supervisor_id").eq("id",placementId).maybeSingle();
   if(!placement)return NextResponse.json({error:"Placement not found."},{status:404});
