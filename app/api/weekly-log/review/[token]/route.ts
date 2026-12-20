@@ -40,7 +40,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{token:st
    }
    locationVerifiedAt=new Date().toISOString();
   }
-  const {error:updateError}=await db.from("weekly_logs").update({status:decision,supervisor_name:name,supervisor_comment:comment||null,reviewed_at:new Date().toISOString(),supervisor_latitude:decision==="approved"?lat:null,supervisor_longitude:decision==="approved"?lon:null,location_verified_at:locationVerifiedAt}).in("id",rows.map((r:any)=>r.id));
+  const {error:updateError}=await db.from("weekly_logs").update({status:decision,supervisor_name:name,supervisor_comment:comment||null,reviewed_at:new Date().toISOString(),supervisor_latitude:decision==="approved"?lat:null,supervisor_longitude:decision==="approved"?lon:null,supervisor_location_accuracy:decision==="approved"?accuracy:null,location_verified_at:locationVerifiedAt}).in("id",rows.map((r:any)=>r.id));
   if(updateError)return NextResponse.json({error:"The weekly review could not be saved."},{status:500});
   return NextResponse.json({ok:true,decision,weekNumber:week,locationVerified:decision==="approved"});
  }catch{return NextResponse.json({error:"Unable to save the supervisor decision."},{status:500})}
