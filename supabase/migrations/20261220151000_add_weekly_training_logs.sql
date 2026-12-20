@@ -127,7 +127,7 @@ for each row execute function public.set_weekly_log_period();
 create or replace function public.prevent_weekly_log_student_review_changes()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if auth.role() = 'authenticated' then
+  if coalesce(auth.jwt() ->> 'role', '') = 'authenticated' then
     if old.status in ('submitted','approved') then
       raise exception 'Submitted or approved weekly logs cannot be edited by students.';
     end if;
