@@ -267,7 +267,7 @@ export function StudentLogbookPage() {
       <div style={{marginTop:18}}><b style={{fontSize:13}}>Recent attendance</b>{attendance.length?<div style={s.entries}>{attendance.slice(0,7).map(item=><div key={item.id} style={s.attendanceRow}><span><CheckCircle2 size={15}/>{new Date(item.checked_in_at).toLocaleDateString("en-KE",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</span><small>{new Date(item.checked_in_at).toLocaleTimeString("en-KE",{hour:"2-digit",minute:"2-digit"})}</small><b>Recorded</b></div>)}</div>:<p style={s.empty}>No attendance check-ins recorded yet.</p>}</div>
     </section>
     <section id="weekly-training-log" style={s.panel}>
-      <div style={s.panelHead}><div><h2 style={s.h2}><BookOpen size={19}/> Weekly Training Log</h2><p style={s.muted}>Daily work is recorded in the weekly training log. Workplace supervisors review the complete week remotely through a secure QR link — no supervisor account and no daily sign-off.</p></div></div>
+      <div style={s.panelHead}><div><h2 style={s.h2}><QrCode size={19}/> Weekly Training Log</h2><p style={s.muted}>Daily work is recorded in the weekly training log. Workplace supervisors review the complete week remotely through a secure QR link — no supervisor account and no daily sign-off.</p></div></div>
       <button type="button" onClick={()=>window.location.assign("/weekly-log")} style={s.qrButton}>Open Weekly Training Log</button>
     </section>
     <section id="learning-calendar" style={s.panel}>
