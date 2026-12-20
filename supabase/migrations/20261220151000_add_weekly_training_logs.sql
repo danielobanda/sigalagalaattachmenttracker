@@ -102,7 +102,7 @@ declare
   v_week integer;
   v_status text;
 begin
-  select p.start_date, p.end_date, p.status into v_start, v_end, v_status
+  select p.start_date, p.end_date, p.status::text into v_start, v_end, v_status
   from public.placements p
   where p.id = new.placement_id and p.student_id = new.student_id;
 
