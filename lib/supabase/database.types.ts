@@ -705,6 +705,8 @@ export const Constants = {
         "hod",
         "industrial_supervisor",
         "admin",
+        "ilo",
+        "dilo",
       ],
       record_status: ["draft", "submitted", "approved", "rejected"],
     },
