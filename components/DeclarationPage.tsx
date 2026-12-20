@@ -1,0 +1,5 @@
+"use client";
+import {BookOpen,ShieldAlert} from "lucide-react";
+export function DeclarationPage(){
+ return <main className="pageShell"><div className="pageHeading"><div><h1>Declaration & Rules of Conduct</h1><p>Student acknowledgement of the official Sigalagala attachment logbook rules.</p></div></div><section className="panel"><div className="panelTitle"><div><b>Official rules required</b><small>The declaration record and database table are prepared.</small></div><ShieldAlert/></div><p>The 13 Rules of Conduct must be copied exactly from the current Sigalagala National Polytechnic attachment logbook. That official logbook page has not yet been provided in this project, so the rules and signature form are intentionally not enabled.</p><p>We will not substitute general student rules or invent institutional wording. Once the official logbook page is supplied, the 13 rules will appear here with individual checkboxes, a typed student signature and a signed date.</p><div className="complianceNotice"><BookOpen size={16}/> Please provide the official attachment logbook PDF or a clear photo of the page containing the 13 Rules of Conduct.</div></section></main>
+}

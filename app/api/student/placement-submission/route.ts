@@ -24,16 +24,16 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const company = typeof body.company === "string" ? body.company.trim() : "";
     const companyLocation = typeof body.companyLocation === "string" ? body.companyLocation.trim() : "";
-    const supervisor = typeof body.supervisor === "string" ? body.supervisor.trim() : "";
-    const supervisorPhone = typeof body.supervisorPhone === "string" ? body.supervisorPhone.trim() : "";
+    const companyPostalAddress = typeof body.companyPostalAddress === "string" ? body.companyPostalAddress.trim() : "";
+    const companyTelephone = typeof body.companyTelephone === "string" ? body.companyTelephone.trim() : "";
+    const companyEmail = typeof body.companyEmail === "string" ? body.companyEmail.trim().toLowerCase() : "";
     const startDate = typeof body.startDate === "string" ? body.startDate : "";
-    const phoneDigits = supervisorPhone.replace(/\D/g, "");
 
     if (company.length < 2 || company.length > 180 || companyLocation.length < 3 || companyLocation.length > 240) {
       return NextResponse.json({ error: "Enter a valid company name and physical location." }, { status: 400 });
     }
-    if (supervisor.length < 2 || supervisor.length > 120 || phoneDigits.length < 9 || phoneDigits.length > 15 || !/^[+0-9() .-]+$/.test(supervisorPhone)) {
-      return NextResponse.json({ error: "Enter the supervisor’s full name and a valid phone number." }, { status: 400 });
+    if (companyPostalAddress.length < 3 || companyPostalAddress.length > 160 || companyTelephone.replace(/\D/g, "").length < 9 || companyTelephone.length > 32 || !/^[+0-9() .-]+$/.test(companyTelephone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(companyEmail) || companyEmail.length > 180) {
+      return NextResponse.json({ error: "Enter the organisation's valid postal address, telephone and email." }, { status: 400 });
     }
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     if (!datePattern.test(startDate) || !Number.isFinite(Date.parse(startDate + "T00:00:00Z")) || new Date(startDate + "T00:00:00Z").toISOString().slice(0,10) !== startDate) {
@@ -85,12 +85,17 @@ export async function POST(request: NextRequest) {
     let organizationId = matchingOrganizations?.[0]?.id as string | undefined;
     if (!organizationId) {
       const { data: organization, error: organizationError } = await admin.from("organizations")
-        .insert({ name: company, physical_address: companyLocation })
+        .insert({ name: company, physical_address: companyLocation, postal_address: companyPostalAddress, contact_phone: companyTelephone, contact_email: companyEmail })
         .select("id").single();
       if (organizationError || !organization) {
         return NextResponse.json({ error: "The organisation could not be registered. Please try again or contact the Attachment Office." }, { status: 500 });
       }
       organizationId = organization.id;
+    }
+
+    if (organizationId) {
+      const { error: organizationUpdateError } = await admin.from("organizations").update({ physical_address: companyLocation, postal_address: companyPostalAddress, contact_phone: companyTelephone, contact_email: companyEmail }).eq("id", organizationId);
+      if (organizationUpdateError) return NextResponse.json({ error: "Organisation contact details could not be saved." }, { status: 500 });
     }
 
     let placementId = existingPlacement?.id as string | undefined;
@@ -120,8 +125,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The placement verification record could not be safely updated. Contact the Attachment Office." }, { status: 409 });
     }
     const confirmation = {
-      company_contact_name: supervisor,
-      company_contact_phone: supervisorPhone,
+      company_contact_name: null,
+      company_contact_phone: null,
+      company_contact_email: companyEmail,
       verification_comment: null,
     };
     const confirmationResult = existingConfirmation

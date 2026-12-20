@@ -14,37 +14,150 @@ export type Database = {
   }
   public: {
     Tables: {
+      weekly_logs: {
+        Row: {
+          activity: string
+          challenges: string | null
+          created_at: string
+          entry_date: string
+          id: string
+          learnings: string | null
+          placement_id: string
+          reviewed_at: string | null
+          status: string
+          student_confirmed: boolean
+          student_id: string
+          submitted_at: string | null
+          supervisor_comment: string | null
+          supervisor_name: string | null
+          supervisor_latitude: number | null
+          supervisor_longitude: number | null
+          supervisor_location_accuracy: number | null
+          location_verified_at: string | null
+          time_in: string | null
+          time_out: string | null
+          updated_at: string
+          week_number: number
+        }
+        Insert: {
+          activity: string
+          challenges?: string | null
+          created_at?: string
+          entry_date: string
+          id?: string
+          learnings?: string | null
+          placement_id: string
+          reviewed_at?: string | null
+          status?: string
+          student_confirmed?: boolean
+          student_id: string
+          submitted_at?: string | null
+          supervisor_comment?: string | null
+          supervisor_name?: string | null
+          supervisor_latitude?: number | null
+          supervisor_longitude?: number | null
+          supervisor_location_accuracy?: number | null
+          location_verified_at?: string | null
+          time_in?: string | null
+          time_out?: string | null
+          updated_at?: string
+          week_number: number
+        }
+        Update: {
+          activity?: string
+          challenges?: string | null
+          created_at?: string
+          entry_date?: string
+          id?: string
+          learnings?: string | null
+          placement_id?: string
+          reviewed_at?: string | null
+          status?: string
+          student_confirmed?: boolean
+          student_id?: string
+          submitted_at?: string | null
+          supervisor_comment?: string | null
+          supervisor_name?: string | null
+          supervisor_latitude?: number | null
+          supervisor_longitude?: number | null
+          location_verified_at?: string | null
+          time_in?: string | null
+          time_out?: string | null
+          updated_at?: string
+          week_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_logs_placement_id_fkey"
+            columns: ["placement_id"]
+            isOneToOne: false
+            referencedRelation: "placements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_logs_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assessments: {
         Row: {
           assessed_at: string | null
+          assessment_date: string | null
           assessment_type: string
           assessor_id: string | null
+          assessor_name: string | null
+          assessor_type: string | null
           comments: string | null
           created_at: string
+          did_activities_under_supervision: boolean | null
           id: string
           placement_id: string
           score: number | null
+          scores_json: Json | null
+          signature: string | null
+          stamp_url: string | null
+          total_score: number | null
         }
         ComputedFields: never
         Insert: {
           assessed_at?: string | null
+          assessment_date?: string | null
           assessment_type: string
           assessor_id?: string | null
+          assessor_name?: string | null
+          assessor_type?: string | null
           comments?: string | null
           created_at?: string
+          did_activities_under_supervision?: boolean | null
           id?: string
           placement_id: string
           score?: number | null
+          scores_json?: Json | null
+          signature?: string | null
+          stamp_url?: string | null
+          total_score?: number | null
         }
         Update: {
           assessed_at?: string | null
+          assessment_date?: string | null
           assessment_type?: string
           assessor_id?: string | null
+          assessor_name?: string | null
+          assessor_type?: string | null
           comments?: string | null
           created_at?: string
+          did_activities_under_supervision?: boolean | null
           id?: string
           placement_id?: string
           score?: number | null
+          scores_json?: Json | null
+          signature?: string | null
+          stamp_url?: string | null
+          total_score?: number | null
         }
         Relationships: [
           {
@@ -503,42 +616,54 @@ export type Database = {
         Row: {
           academic_year: string | null
           admission_number: string
+          campus: string | null
           course: string | null
           created_at: string
           department_id: string | null
           email: string | null
           full_name: string
           id: string
+          id_number: string | null
           phone: string | null
+          postal_address: string | null
           profile_id: string | null
           updated_at: string
+          year_of_study: string | null
         }
         ComputedFields: never
         Insert: {
           academic_year?: string | null
           admission_number: string
+          campus?: string | null
           course?: string | null
           created_at?: string
           department_id?: string | null
           email?: string | null
           full_name: string
           id?: string
+          id_number?: string | null
           phone?: string | null
+          postal_address?: string | null
           profile_id?: string | null
           updated_at?: string
+          year_of_study?: string | null
         }
         Update: {
           academic_year?: string | null
           admission_number?: string
+          campus?: string | null
           course?: string | null
           created_at?: string
           department_id?: string | null
           email?: string | null
           full_name?: string
           id?: string
+          id_number?: string | null
           phone?: string | null
+          postal_address?: string | null
           profile_id?: string | null
           updated_at?: string
+          year_of_study?: string | null
         }
         Relationships: [
           {

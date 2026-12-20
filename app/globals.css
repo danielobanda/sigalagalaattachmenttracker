@@ -420,3 +420,58 @@
 @media(max-width:900px){.studentPortalMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.studentPortalActions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.studentPortalHome{gap:14px}.studentOfficialMasthead{padding:12px;gap:8px}.studentMastheadIdentity{gap:9px}.studentMastheadIdentity .crest{width:40px;height:40px}.studentMastheadIdentity b{font-size:10px;letter-spacing:.3px}.studentMastheadIdentity span{font-size:7px;letter-spacing:.4px}.studentMastheadIdentity small{font-size:8px}.studentMastheadMeta{display:none}.studentPortalWelcome{padding:19px 16px;gap:10px}.studentPortalWelcome h1{font-size:21px}.studentPortalWelcome p{font-size:10px;line-height:1.5}.studentPortalAvatar{width:45px;height:45px;flex-basis:45px;font-size:15px}.studentPortalIdentity{gap:13px 18px;margin-top:17px}.studentPortalIdentity span{min-width:calc(50% - 12px)}.studentPortalIdentity span:last-child{min-width:100%}.studentPortalIdentity b{font-size:10px}.studentPortalStatus{flex-wrap:wrap;gap:10px;padding:12px}.studentPortalStatusTitle{flex-basis:100%}.studentPortalStatus>a{margin-left:auto}.studentPortalMetrics{gap:8px}.studentPortalMetrics article{padding:12px}.studentPortalMetrics article>b{font-size:22px}.studentPortalActions{grid-template-columns:1fr}.studentPortalActions>a,.studentPortalActions>button{padding:12px}.studentPortalLower{grid-template-columns:1fr}.studentPortalSectionHead h2{font-size:15px}.studentPortalSectionHead>small{display:none}}
 @media(max-width:360px){.studentMastheadIdentity b{font-size:9px}.studentPortalWelcome h1{font-size:19px}.studentPortalMetrics{grid-template-columns:1fr 1fr}.studentPortalMetrics article>p{font-size:8px}}
+
+
+/* Weekly digital logbook — additive styles */
+.pageShell{min-height:100vh;max-width:1080px;margin:0 auto;padding:28px 18px;background:#f4f6f4;color:#26372c;font-family:Arial,sans-serif}
+.weeklyLogPage .panel{border-radius:7px;padding:18px}
+.weeklyLogForm{display:grid;gap:13px}
+.weeklyLogForm>label{display:grid;gap:6px;font-size:11px;color:#657168;font-weight:700}
+.weeklyLogForm textarea,.weeklySupervisorReview textarea{width:100%;border:1px solid #dce3dd;padding:10px;border-radius:3px;background:#fff;color:#34443a;font:inherit;resize:vertical}
+.checkLine{display:flex!important;align-items:flex-start;gap:9px!important;line-height:1.5}
+.checkLine input{width:auto!important;margin-top:2px}
+.buttonRow{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.weeklyEntry{padding:13px 0;border-bottom:1px solid #e8eee8}
+.weeklyEntry p{font-size:11px;line-height:1.6;color:#56665b;white-space:pre-wrap}
+.weeklyEntry>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:11px}
+.weeklyEntryFooter{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.weeklyEntryFooter small,.formHint{font-size:10px;color:#8a6a37}
+.weekProgress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.weekProgressItem{display:grid;gap:5px;text-align:left;padding:11px;border:1px solid #e1e8e1;background:#fafcfa;color:#35483a;cursor:pointer}
+.weekProgressItem span{font-size:10px;color:#77857a}
+.qrPanel{display:grid;justify-items:center;gap:8px;padding:18px;margin-top:15px;background:#f8faf8;border:1px solid #e5ebe5;overflow-wrap:anywhere}
+.qrPanel img{width:220px;height:220px;max-width:100%}
+.qrPanel p{font-size:10px;text-align:center;overflow-wrap:anywhere}
+.textButton{border:0;background:transparent;color:#1d6846;font-weight:700;cursor:pointer}
+.dangerAction{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #b43d36;background:#fff;color:#a8322b;padding:10px 14px;border-radius:3px;font-size:12px;font-weight:700;cursor:pointer}
+.dangerAction:disabled{opacity:.55;cursor:not-allowed}
+.weeklyLogPage .secondaryAction{margin:8px 0}
+@media(max-width:640px){.pageShell{padding:18px 12px}.pageHeading{align-items:flex-start;flex-direction:column}.formGrid{grid-template-columns:1fr}.weekProgress{grid-template-columns:repeat(2,minmax(0,1fr))}.weeklyLogPage .panel{padding:14px}}
+
+
+/* Final attachment report editor and A4 print output */
+.reportEditor{display:grid;gap:7px;margin:14px 0;font-size:11px;font-weight:700;color:#526257}
+.reportEditor textarea{width:100%;border:1px solid #dce3dd;padding:11px;border-radius:3px;font:12px Arial,sans-serif;resize:vertical}
+.printReport{display:none}
+@media print{
+ @page{size:A4;margin:22mm 20mm}
+ html,body{background:#fff!important;color:#000!important}
+ body{font-family:"Times New Roman",Times,serif!important;font-size:12pt!important;line-height:1.5!important}
+ .noPrint,.siteHeader,.sidebar,.mobileNav,.footer,.pageHeading{display:none!important}
+ .pageShell,.finalReportPage{display:block!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}
+ .finalReportPage>.panel,.finalReportPage>.complianceNotice{display:none!important}
+ .printReport{display:block!important;font-family:"Times New Roman",Times,serif!important;font-size:12pt!important;line-height:1.5!important;color:#000!important}
+ .printReport h1{font-size:14pt!important;text-align:center!important;margin:0 0 18pt!important}
+ .printReport h2{font-size:12pt!important}
+ .printReport p,.printReport li{font-size:12pt!important;line-height:1.5!important;text-align:justify!important;white-space:pre-wrap}
+ .printCover{min-height:245mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;page-break-after:always}
+ .printCover img{width:90px;height:90px;object-fit:contain;margin-bottom:22pt}
+ .printCover h1{margin-bottom:35pt!important}
+ .printCover h2{margin-bottom:40pt!important}
+ .printPage{page-break-before:always;break-before:page;min-height:240mm}
+ .printPage h1{margin-bottom:22pt!important}
+ .printLog{margin:12pt 0;page-break-inside:avoid}
+ .printLog h3{font-size:12pt;margin:0 0 6pt}
+}
+
+.gpsEvidence{margin:12px 0;padding:12px;background:#f4f8f5;border:1px solid #dfe9e1;border-radius:5px;font-size:11px}.gpsEvidence>b{display:block;margin-bottom:8px}.gpsEvidence>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:5px 0;border-top:1px solid #e2eae3}.gpsEvidence a{color:#17633f;font-weight:700}
