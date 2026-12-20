@@ -106,10 +106,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, student: linkedStudent, message: username.length >= 6 ? "Student account created. Use the admission number as both username and initial password. Changing the password is optional." : "Student account created. Use the admission number as your username and the initial password you provided. Changing the password is optional." }, { status: 201 });
     }
 
-    const allowedRoles = ["hod", "ilo"];
+    const allowedRoles = ["hod", "dilo", "ilo"];
     const role = typeof body?.role === "string" ? body.role : "";
     if (kind !== "staff" || !allowedRoles.includes(role)) {
-      return NextResponse.json({ error: "Only Lecturer / HOD and Attachment Office (ILO) staff accounts can be created here. Workplace supervisors use the placement QR approval process and must not have portal accounts." }, { status: 400 });
+      return NextResponse.json({ error: "Only Lecturer / HOD, Departmental Industrial Liaison Officer (DILO) and Attachment Office (ILO) staff accounts can be created here. DILO accounts require a department. Workplace supervisors use the placement QR approval process and must not have portal accounts." }, { status: 400 });
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "A valid staff email address is required." }, { status: 400 });
