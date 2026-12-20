@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   const checkedDates=new Set((checkins||[]).filter((c:any)=>c.latitude!==null&&c.longitude!==null).map((c:any)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(c.checked_in_at))));
   const missingDates=entryDates.filter(d=>!checkedDates.has(d));
   if(missingDates.length)return NextResponse.json({error:"GPS attendance check-in is missing for: "+missingDates.join(", ")+". Check in at your workstation on each log date before submitting the week."},{status:409});
-  const {error:updateError}=await admin.from("weekly_logs").update({status:"submitted",submitted_at:new Date().toISOString(),supervisor_comment:null,supervisor_name:null,supervisor_latitude:null,supervisor_longitude:null,location_verified_at:null,reviewed_at:null}).in("id",rows.map((r:any)=>r.id));
+  const {error:updateError}=await admin.from("weekly_logs").update({status:"submitted",submitted_at:new Date().toISOString(),supervisor_comment:null,supervisor_name:null,supervisor_latitude:null,supervisor_longitude:null,supervisor_location_accuracy:null,location_verified_at:null,reviewed_at:null}).in("id",rows.map((r:any)=>r.id));
   if(updateError) return NextResponse.json({error:"Could not submit the weekly report."},{status:500});
   return NextResponse.json({ok:true,submitted:rows.length});
 }
