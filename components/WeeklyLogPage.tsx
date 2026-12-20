@@ -9,7 +9,7 @@ type WeeklyEntry = {
   status: "draft" | "submitted" | "approved" | "rejected"; supervisor_comment: string | null;
 };
 const dateInNairobi = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const weekFor = (date: string, start: string) => Math.floor((Date.parse(date + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 604800000) + 1;
+const weekFor = (date: string, start: string) => Math.min(12, Math.floor((Date.parse(date + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 604800000) + 1);
 
 export function WeeklyLogPage() {
   const [studentId, setStudentId] = useState("");
@@ -75,7 +75,7 @@ export function WeeklyLogPage() {
     if (timeIn && timeOut && timeOut <= timeIn) { setNotice("Time out must be later than time in."); return; }
     setBusy(true); setNotice("");
     const db = createClient();
-    const payload = { student_id: studentId, placement_id: placement.id, entry_date: date, time_in: timeIn || null, time_out: timeOut || null, activity: activity.trim(), learnings: learnings.trim() || null, challenges: challenges.trim() || null, student_confirmed: confirmed, status: "draft" };
+    const payload = { student_id: studentId, placement_id: placement.id, week_number: week, entry_date: date, time_in: timeIn || null, time_out: timeOut || null, activity: activity.trim(), learnings: learnings.trim() || null, challenges: challenges.trim() || null, student_confirmed: confirmed, status: "draft" };
     const result = editing
       ? await db.from("weekly_logs").update(payload).eq("id", editing).select("id").maybeSingle()
       : await db.from("weekly_logs").insert(payload).select("id").maybeSingle();
