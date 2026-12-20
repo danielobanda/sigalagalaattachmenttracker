@@ -96,13 +96,14 @@ declare
   v_start date;
   v_end date;
   v_week integer;
+  v_status text;
 begin
-  select p.start_date, p.end_date into v_start, v_end
+  select p.start_date, p.end_date, p.status into v_start, v_end, v_status
   from public.placements p
   where p.id = new.placement_id and p.student_id = new.student_id;
 
-  if not found or v_start is null or v_end is null then
-    raise exception 'An institution-approved placement with dates is required.';
+  if not found or v_start is null or v_end is null or v_status <> 'active' then
+    raise exception 'An institution-approved active placement with dates is required.';
   end if;
   if new.entry_date < v_start or new.entry_date > v_end then
     raise exception 'The log date must fall within the approved attachment period.';
