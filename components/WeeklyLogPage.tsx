@@ -111,6 +111,7 @@ export function WeeklyLogPage() {
 
   if (loading) return <main className="loading">Loading your weekly training log…</main>;
   if (!placement) return <main className="pageShell"><section className="panel"><h1>Weekly Training Log</h1><p>{notice || "An approved placement is required."}</p></section></main>;
+  if (placement.status !== "active") return <main className="pageShell"><section className="panel"><h1>Weekly Training Log</h1><p>Your placement is awaiting institutional approval. Weekly training entries become available after the ILO approves the placement.</p></section></main>;
 
   return <main className="pageShell weeklyLogPage">
     <header className="pageHeading"><div><h1>Weekly Training Log</h1><p>Record daily work and submit one weekly report for remote workplace verification.</p></div><span className={"pill " + (currentWeekStatus === "Approved" ? "green" : currentWeekStatus === "Submitted" ? "amber" : "neutral")}>{currentWeekStatus}</span></header>
