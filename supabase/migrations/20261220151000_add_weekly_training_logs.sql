@@ -15,6 +15,7 @@ create table public.weekly_logs (
   supervisor_name text,
   supervisor_latitude double precision,
   supervisor_longitude double precision,
+  supervisor_location_accuracy numeric,
   location_verified_at timestamptz,
   status text not null default 'draft' check (status in ('draft','submitted','approved','rejected')),
   submitted_at timestamptz,
@@ -150,6 +151,7 @@ begin
     new.supervisor_name := old.supervisor_name;
     new.supervisor_latitude := old.supervisor_latitude;
     new.supervisor_longitude := old.supervisor_longitude;
+    new.supervisor_location_accuracy := old.supervisor_location_accuracy;
     new.location_verified_at := old.location_verified_at;
     new.reviewed_at := old.reviewed_at;
     new.submitted_at := old.submitted_at;
