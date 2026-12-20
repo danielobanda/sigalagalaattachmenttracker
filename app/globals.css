@@ -264,3 +264,79 @@
   .iloPlacementDetail>div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
   .iloPlacementDetail>div[style*="display:flex"] button{width:100%}
 }
+
+
+/* Official Sigalagala student portal dashboard */
+.studentInstitutionBar{display:flex;align-items:center;gap:12px;padding:12px 17px;margin:0 0 14px;background:#fff;border:1px solid #dfe5e0;border-top:3px solid #176b3a}
+.studentInstitutionBar .crest{width:42px;height:42px;object-fit:contain}
+.studentInstitutionBar>div{display:grid;gap:4px;min-width:0}
+.studentInstitutionBar>div b{font-size:11px;letter-spacing:.45px;color:#104d2b}
+.studentInstitutionBar>div small{font-size:9px;letter-spacing:.7px;color:#78847b}
+.studentInstitutionBar>span{margin-left:auto;padding:6px 9px;background:#f3f7f3;color:#176b3a;font-size:8px;font-weight:800;letter-spacing:.6px;white-space:nowrap}
+.studentWelcome{border-radius:5px;border-left:5px solid #ef7d22;background:linear-gradient(115deg,#104d2b,#176b3a 68%,#237b47);box-shadow:0 5px 18px #173e2914}
+.studentWelcome h1{font-size:25px;line-height:1.25;margin:9px 0;color:#fff}
+.studentWelcomeTop p{font-size:11px;color:#e0eee3;margin:7px 0 0}
+.studentIdentityStrip{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:0;margin-top:19px;border-top:1px solid #ffffff35;padding-top:14px}
+.studentIdentityStrip>div{padding:0 14px;border-right:1px solid #ffffff35;min-width:0}
+.studentIdentityStrip>div:first-child{padding-left:0}
+.studentIdentityStrip>div:last-child{border:0}
+.studentIdentityStrip small{display:block;color:#c8e1ce;font-size:8px;letter-spacing:.8px;margin-bottom:5px}
+.studentIdentityStrip b{display:block;color:white;font-size:11px;overflow-wrap:anywhere}
+.studentCheckin{border-radius:5px;margin-top:17px}
+.studentCheckButton{border-radius:3px;min-height:40px;padding:10px 18px}
+.studentJourneyPanel{background:#fff;border:1px solid #dfe5e0;border-radius:5px;padding:18px 20px;margin:0 0 15px}
+.studentSectionHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:17px}
+.studentSectionHeading>div>span{font-size:8px;font-weight:800;letter-spacing:1px;color:#b76a22}
+.studentSectionHeading h2{font-size:16px;color:#24432f;margin:5px 0}
+.studentSectionHeading p{font-size:10px;color:#7a887e;margin:0}
+.studentSectionHeading>a{font-size:10px;font-weight:700;color:#176b3a;white-space:nowrap}
+.studentJourneySteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.studentJourneyStep{display:flex;align-items:center;gap:9px;padding:12px 10px;border:1px solid #e4eae5;background:#fafcfa;min-width:0}
+.studentJourneyStep>span{width:27px;height:27px;flex:none;display:grid;place-items:center;border-radius:50%;background:#e9efea;color:#6e7c72;font-size:11px;font-weight:800}
+.studentJourneyStep.complete{border-color:#cfe2d3;background:#f4faf5}
+.studentJourneyStep.complete>span{background:#176b3a;color:white}
+.studentJourneyStep.current{border-color:#f0d4b8;background:#fffaf4}
+.studentJourneyStep.current>span{background:#ef7d22;color:white}
+.studentJourneyStep>div{min-width:0}
+.studentJourneyStep b{display:block;color:#304538;font-size:10px}
+.studentJourneyStep small{display:block;color:#7a887e;font-size:9px;line-height:1.4;margin-top:4px}
+.studentStatCard{background:#fff;border:1px solid #dfe5e0;border-top:3px solid #176b3a;border-radius:4px;padding:15px;min-width:0}
+.studentStatCard:nth-child(2){border-top-color:#ef7d22}
+.studentStatCard:nth-child(3){border-top-color:#82918a}
+.studentStatCard>p{font-size:10px;color:#758078;line-height:1.5}
+.studentDashboardColumns{grid-template-columns:1fr 1fr}
+.studentPanel{border-radius:5px;box-shadow:none;border-color:#dfe5e0}
+.studentPanelHeading h2{font-size:14px;color:#24432f}
+.studentPanelHeading p{font-size:10px}
+.studentQuickPanel>a{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #edf1ed}
+.studentQuickPanel>a>span:nth-child(2){flex:1;min-width:0}
+.studentQuickPanel>a>span:nth-child(2) b{display:block;font-size:10px;color:#304538}
+.studentQuickPanel>a>span:nth-child(2) small{display:block;font-size:9px;color:#7b887e;margin-top:3px}
+.studentRecent{border-radius:5px}
+@media(max-width:760px){
+ .studentInstitutionBar{padding:10px 11px;gap:9px}
+ .studentInstitutionBar .crest{width:35px;height:35px}
+ .studentInstitutionBar>div b{font-size:9px}
+ .studentInstitutionBar>div small{font-size:7px;letter-spacing:.35px}
+ .studentInstitutionBar>span{display:none}
+ .studentWelcome{padding:16px!important}
+ .studentWelcome h1{font-size:20px}
+ .studentIdentityStrip{grid-template-columns:1fr 1fr;row-gap:12px}
+ .studentIdentityStrip>div{padding:0 8px}
+ .studentIdentityStrip>div:first-child{padding-left:0}
+ .studentIdentityStrip>div:nth-child(2){border:0}
+ .studentIdentityStrip>div:last-child{grid-column:1/-1;padding-left:0}
+ .studentCheckin{padding:12px}
+ .studentJourneyPanel{padding:14px}
+ .studentSectionHeading{flex-direction:column}
+ .studentJourneySteps{grid-template-columns:1fr 1fr}
+ .studentJourneyStep{align-items:flex-start;padding:10px 8px}
+ .studentStats{grid-template-columns:1fr!important}
+ .studentDashboardColumns{grid-template-columns:1fr!important}
+}
+@media(max-width:390px){
+ .studentWelcome h1{font-size:18px}
+ .studentJourneySteps{grid-template-columns:1fr}
+ .studentAvatar{width:39px;height:39px}
+ .studentCheckCopy{min-width:calc(100% - 55px)}
+}
