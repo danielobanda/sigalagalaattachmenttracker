@@ -1,30 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createHash, randomBytes } from "node:crypto";
-import { createServerClient } from "@supabase/ssr";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-export const runtime = "nodejs";
-export async function POST(request: NextRequest) {
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, service=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!url||!key||!service) return NextResponse.json({error:"Supervisor QR service is not configured."},{status:503});
-  const session=createServerClient(url,key,{cookies:{getAll:()=>request.cookies.getAll(),setAll:()=>{}}});
-  const {data:{user},error}=await session.auth.getUser();
-  if(error||!user) return NextResponse.json({error:"Sign in to create a supervisor QR."},{status:401});
-  const admin=createSupabaseClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});
-  const {data:student}=await admin.from("students").select("id").eq("profile_id",user.id).maybeSingle();
-  if(!student) return NextResponse.json({error:"Student record not found."},{status:403});
-  const {data:placement}=await admin.from("placements").select("id,start_date,end_date,status").eq("student_id",student.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
-  if(!placement||placement.status!=="active"||!placement.end_date) return NextResponse.json({error:"An active, institution-approved placement is required."},{status:409});
-  const {data:existing,error:readError}=await admin.from("supervisor_placement_qr_tokens").select("token_value,expires_at,revoked_at").eq("placement_id",placement.id).maybeSingle();
-  if(readError) return NextResponse.json({error:"Could not retrieve the workplace QR."},{status:500});
-  let token=existing?.token_value;
-  if(existing && (existing.revoked_at||new Date(existing.expires_at).getTime()<=Date.now())) return NextResponse.json({error:"The existing workplace QR has expired or been revoked. Contact the Attachment Office."},{status:410});
-  if(!token) {
-    token=randomBytes(32).toString("base64url");
-    const hash=createHash("sha256").update(token).digest("hex");
-    const expiresAt=new Date(new Date(placement.end_date+"T00:00:00+03:00").getTime()+86400000).toISOString();
-    const {error:insertError}=await admin.from("supervisor_placement_qr_tokens").insert({placement_id:placement.id,student_id:student.id,token_hash:hash,token_value:token,created_by:user.id,expires_at:expiresAt});
-    if(insertError) return NextResponse.json({error:"Could not create the workplace QR."},{status:500});
-  }
-  const origin=process.env.NEXT_PUBLIC_SITE_URL||request.nextUrl.origin;
-  return NextResponse.json({url:origin+"/weekly-review/"+token,expiresAt:existing?.expires_at||placement.end_date});
-}
+import {NextRequest,NextResponse} from "next/server";
+import {createHash,randomBytes} from "node:crypto";
+import {createServerClient} from "@supabase/ssr";
+import {createClient as createSupabaseClient} from "@supabase/supabase-js";
+export const runtime="nodejs";
+async function ctx(request:NextRequest){const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key||!service)return{response:NextResponse.json({error:"Workstation QR service is not configured."},{status:503})};const session=createServerClient(url,key,{cookies:{getAll:()=>request.cookies.getAll(),setAll:()=>{}}});const {data:{user},error}=await session.auth.getUser();if(error||!user)return{response:NextResponse.json({error:"Sign in to continue."},{status:401})};const db=createSupabaseClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});const {data:actor}=await db.from("profiles").select("id,role,is_active").eq("id",user.id).maybeSingle();if(!actor?.is_active||!["admin","ilo"].includes(actor.role))return{response:NextResponse.json({error:"Only the System Admin or ILO can issue workplace supervisor QR links."},{status:403})};return{db,user,actor}}
+export async function GET(request:NextRequest){try{const c=await ctx(request);if("response"in c)return c.response;const {data,error}=await c.db.from("placements").select("id,start_date,end_date,status,students(full_name,admission_number,course),organizations(name,contact_email,contact_phone)").eq("status","active").order("created_at",{ascending:false});if(error)return NextResponse.json({error:"Could not load active placements."},{status:500});return NextResponse.json({placements:data||[]},{headers:{"Cache-Control":"no-store"}})}catch{return NextResponse.json({error:"Unable to load workplace QR records."},{status:500})}}
+export async function POST(request:NextRequest){try{const c=await ctx(request);if("response"in c)return c.response;const body=await request.json();const placementId=typeof body.placementId==="string"?body.placementId:"";if(!placementId)return NextResponse.json({error:"Select a placement."},{status:400});const {data:placement}=await c.db.from("placements").select("id,student_id,start_date,end_date,status").eq("id",placementId).maybeSingle();if(!placement||placement.status!=="active"||!placement.end_date)return NextResponse.json({error:"Only active, ILO-approved placements can receive a workplace QR."},{status:409});const token=randomBytes(32).toString("base64url");const tokenHash=createHash("sha256").update(token).digest("hex");const expiresAt=new Date(new Date(placement.end_date+"T00:00:00+03:00").getTime()+86400000).toISOString();const {error}=await c.db.from("supervisor_placement_qr_tokens").upsert({placement_id:placement.id,student_id:placement.student_id,token_hash:tokenHash,token_value:token,created_by:c.user.id,expires_at:expiresAt,revoked_at:null},{onConflict:"placement_id"});if(error)return NextResponse.json({error:"Could not issue the workplace QR link."},{status:500});const origin=process.env.NEXT_PUBLIC_SITE_URL||request.nextUrl.origin;return NextResponse.json({url:origin+"/weekly-review/"+token,expiresAt})}catch{return NextResponse.json({error:"Unable to issue workplace QR link."},{status:500})}}
