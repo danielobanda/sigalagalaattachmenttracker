@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const {data:student}=await admin.from("students").select("id").eq("profile_id",user.id).maybeSingle();
   if(!student) return NextResponse.json({error:"Student record not found."},{status:403});
   const {data:placement}=await admin.from("placements").select("id,start_date,end_date,status").eq("student_id",student.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
-  if(!placement||placement.status!=="active") return NextResponse.json({error:"Only an institution-approved active placement can submit weekly logs."},{status:409});
+  if(!placement||!["active","completed"].includes(placement.status)) return NextResponse.json({error:"Only an institution-approved active placement can submit weekly logs."},{status:409});
   const {data:rows,error:rowsError}=await admin.from("weekly_logs").select("id,entry_date,student_confirmed,status,activity").eq("student_id",student.id).eq("placement_id",placement.id).eq("week_number",week);
   if(rowsError) return NextResponse.json({error:"Could not load weekly entries."},{status:500});
   if(!rows?.length) return NextResponse.json({error:"Add at least one daily entry before submitting."},{status:400});
