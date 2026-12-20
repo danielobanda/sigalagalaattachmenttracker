@@ -16,7 +16,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{token:st
   const week=Number(body.weekNumber),decision=body.decision;
   const name=typeof body.supervisorName==="string"?body.supervisorName.trim():"";
   const comment=typeof body.comment==="string"?body.comment.trim():"";
-  const lat=Number(body.supervisorLatitude),lon=Number(body.supervisorLongitude);
+  const lat=Number(body.supervisorLatitude),lon=Number(body.supervisorLongitude),accuracy=Number(body.supervisorAccuracy);
   if(!Number.isInteger(week)||week<1||week>12||!["approved","rejected"].includes(decision)||name.length<2||name.length>120||comment.length>1000)return NextResponse.json({error:"Provide your name, a valid decision and a comment of at most 1,000 characters."},{status:400});
   const {data:placement}=await db.from("placements").select("start_date,end_date,status").eq("id",qr.placement_id).eq("student_id",qr.student_id).maybeSingle();
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -25,7 +25,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{token:st
   if(error||!rows?.length||rows.some((r:any)=>r.status!=="submitted"))return NextResponse.json({error:"This week is no longer awaiting review."},{status:409});
   let locationVerifiedAt:string|null=null;
   if(decision==="approved"){
-   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return NextResponse.json({error:"Capture your current workplace GPS location before approving."},{status:400});
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180||!Number.isFinite(accuracy)||accuracy>250)return NextResponse.json({error:"Capture a more accurate workplace GPS location (accuracy must be 250 metres or better) before approving."},{status:400});
    const dates=[...new Set(rows.map((r:any)=>r.entry_date as string))].sort();
    const first=dates[0],last=new Date(dates[dates.length-1]+"T00:00:00Z");last.setUTCDate(last.getUTCDate()+1);
    const startBound=first+"T00:00:00+03:00",endBound=last.toISOString().slice(0,10)+"T00:00:00+03:00";
