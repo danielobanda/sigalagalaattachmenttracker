@@ -100,6 +100,7 @@ for select to authenticated using (
 
 alter table public.assessments
   add column if not exists assessor_type text,
+  add column if not exists assessor_name text,
   add column if not exists did_activities_under_supervision boolean,
   add column if not exists scores_json jsonb,
   add column if not exists total_score numeric,
@@ -117,3 +118,8 @@ begin
       check (total_score is null or total_score between 0 and 100);
   end if;
 end $$;
+
+create unique index if not exists assessments_one_mentor_per_placement
+  on public.assessments(placement_id) where assessor_type = 'mentor';
+create unique index if not exists assessments_one_college_per_placement
+  on public.assessments(placement_id) where assessor_type = 'college';
