@@ -72,7 +72,7 @@ export function PlacementVerificationPage() {
     finally{setBusy(null);}
   }
 
-  return <main style={{display:"grid",gap:18,maxWidth:1440,margin:"0 auto"}}>
+  return <main className="iloPlacementWorkspace" style={{display:"grid",gap:18,maxWidth:1440,margin:"0 auto"}}>
     <header style={{...surface,padding:"22px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap",background:"linear-gradient(120deg,rgba(20,83,45,.08),var(--card,#fff) 65%)"}}>
       <div><div style={smallLabel}>ATTACHMENT OFFICE · ILO</div><h1 style={{fontSize:25,margin:"7px 0 5px",letterSpacing:"-.025em"}}>Placement verification</h1><p style={{margin:0,maxWidth:720,...muted}}>Review placement details and supporting evidence, record an institutional decision, and keep a traceable review history.</p></div>
       <button className="primary" onClick={()=>void load()} disabled={loading}>{loading?"Refreshing…":"↻ Refresh register"}</button>
@@ -84,15 +84,15 @@ export function PlacementVerificationPage() {
 
     {notice&&<div role="status" style={{...surface,padding:"12px 16px",borderLeft:"4px solid #16804a"}}>{notice}</div>}
 
-    <section style={{...surface,overflow:"hidden"}}>
+    <section className="iloReviewPanel" style={{...surface,overflow:"hidden"}}>
       <div style={{padding:"17px 20px",borderBottom:"1px solid var(--border,#e2e8f0)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div><h2 style={{fontSize:17,margin:0}}>Placement review queue</h2><p style={{fontSize:12,margin:"4px 0 0",...muted}}>Select a student record to inspect documents and make a decision.</p></div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
           {[{id:"review",label:"To review",count:counts.review},{id:"approved",label:"Approved",count:counts.approved},{id:"returned",label:"Returned",count:counts.returned},{id:"history",label:"History",count:auditRows.length}].map(tab=><button key={tab.id} onClick={()=>setView(tab.id as typeof view)} className={view===tab.id?"primary":""} style={{fontSize:12,padding:"8px 11px"}}>{tab.label} <b>{tab.count}</b></button>)}
         </div>
       </div>
-      {view==="history"?<div style={{padding:20}}>{loading?<p>Loading review history…</p>:auditRows.length===0?<p style={muted}>No placement decisions have been recorded yet.</p>:<div style={{display:"grid",gap:0}}>{auditRows.map(a=><div key={a.id} style={{display:"grid",gridTemplateColumns:"minmax(150px,1fr) minmax(120px,1fr) minmax(180px,2fr)",gap:12,padding:"14px 4px",borderBottom:"1px solid var(--border,#e2e8f0)"}}><b>{a.decision==="approve"?"Placement approved":"Returned for correction"}</b><small style={muted}>{new Date(a.created_at).toLocaleString()}</small><span style={{fontSize:13}}>{a.notes||"No review note"}<small style={{display:"block",...muted}}>Reference: {a.placement_id}</small></span></div>)}</div>}</div>:<div style={{display:"grid",gridTemplateColumns:"minmax(270px, .85fr) minmax(0,1.7fr)",minHeight:440}}>
-        <aside style={{borderRight:"1px solid var(--border,#e2e8f0)",padding:15,background:"var(--muted,rgba(148,163,184,.05))"}}>
+      {view==="history"?<div style={{padding:20}}>{loading?<p>Loading review history…</p>:auditRows.length===0?<p style={muted}>No placement decisions have been recorded yet.</p>:<div style={{display:"grid",gap:0}}>{auditRows.map(a=><div key={a.id} style={{display:"grid",gridTemplateColumns:"minmax(150px,1fr) minmax(120px,1fr) minmax(180px,2fr)",gap:12,padding:"14px 4px",borderBottom:"1px solid var(--border,#e2e8f0)"}}><b>{a.decision==="approve"?"Placement approved":"Returned for correction"}</b><small style={muted}>{new Date(a.created_at).toLocaleString()}</small><span style={{fontSize:13}}>{a.notes||"No review note"}<small style={{display:"block",...muted}}>Reference: {a.placement_id}</small></span></div>)}</div>}</div>:<div className="iloReviewLayout" style={{display:"grid",gridTemplateColumns:"minmax(270px, .85fr) minmax(0,1.7fr)",minHeight:440}}>
+        <aside className="iloPlacementList" style={{borderRight:"1px solid var(--border,#e2e8f0)",padding:15,background:"var(--muted,rgba(148,163,184,.05))"}}>
           <input aria-label="Search placements" placeholder="Search student, admission no. or company…" value={query} onChange={e=>setQuery(e.target.value)} style={{width:"100%",marginBottom:12}}/>
           <div style={{display:"grid",gap:8}}>
             {loading?<p style={muted}>Loading placement records…</p>:visible.length===0?<p style={{fontSize:13,...muted}}>No records in this queue.</p>:visible.map(row=><button key={row.id} onClick={()=>setSelectedId(row.id)} style={{textAlign:"left",padding:13,borderRadius:10,border:selected?.id===row.id?"1px solid #16804a":"1px solid var(--border,#e2e8f0)",background:selected?.id===row.id?"rgba(22,128,74,.09)":"var(--card,#fff)",cursor:"pointer",color:"inherit"}}>
@@ -103,7 +103,7 @@ export function PlacementVerificationPage() {
             </button>)}
           </div>
         </aside>
-        <div style={{padding:20,minWidth:0}}>
+        <div className="iloPlacementDetail" style={{padding:20,minWidth:0}}>
           {!selected?<div style={{minHeight:330,display:"grid",placeItems:"center",textAlign:"center"}}><div><div style={{fontSize:30,marginBottom:8}}>✓</div><b>{view==="review"?"All caught up":"No placement selected"}</b><p style={{fontSize:13,...muted}}>There are no records to display in this section.</p></div></div>:<>
             <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"flex-start"}}><div><div style={smallLabel}>{selected.students?.admission_number||"ADMISSION NUMBER NOT RECORDED"}</div><h2 style={{fontSize:22,margin:"5px 0"}}>{selected.students?.full_name||"Student record unavailable"}</h2><div style={{fontSize:13,...muted}}>{selected.students?.course||"Course not recorded"} · {selected.students?.academic_year||"Academic year not recorded"}</div></div><span className="pill">{statusLabel(selected.status)}</span></div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,margin:"19px 0",padding:"15px",borderRadius:10,background:"var(--muted,rgba(148,163,184,.1))"}}>
