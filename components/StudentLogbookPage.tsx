@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { CalendarDays, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, QrCode, Download, CheckCircle2, Clock3, X, Loader2, MapPin, Check, Navigation } from "lucide-react";
 
@@ -23,7 +22,7 @@ const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padSta
 
 export function StudentLogbookPage() {
   const [studentId, setStudentId] = useState("");
-  const [studentDetails, setStudentDetails] = useState({name:"", admissionNumber:"", course:"", department:"", company:"", supervisor:"", supervisorPhone:""});
+  const [studentDetails, setStudentDetails] = useState({name:"", admissionNumber:"", course:"", department:"", company:""});
   const [placementId, setPlacementId] = useState<string | null>(null);
   const [placementPeriod, setPlacementPeriod] = useState<{startDate:string;endDate:string}|null>(null);
   const [userId, setUserId] = useState("");
@@ -39,8 +38,6 @@ export function StudentLogbookPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [submitNotice, setSubmitNotice] = useState("");
-  const [qr, setQr] = useState<{ dataUrl: string; expiresAt: string; startDate: string; endDate: string; reused: boolean } | null>(null);
-  const [qrBusy, setQrBusy] = useState("");
   const [attendance, setAttendance] = useState<{id:string;checked_in_at:string;latitude:number|null;longitude:number|null}[]>([]);
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkedInToday, setCheckedInToday] = useState(false);
@@ -75,8 +72,7 @@ export function StudentLogbookPage() {
     }
     setStudentId(student.id);
     const { data: placement } = await supabase.from("placements").select("id,start_date,end_date,status,organizations(name,physical_address)").eq("student_id", student.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const { data: confirmation } = placement?.id ? await supabase.from("student_placement_confirmations").select("company_contact_name,company_contact_phone").eq("placement_id", placement.id).eq("student_id", student.id).not("institution_verified_at","is",null).order("created_at",{ascending:false}).limit(1).maybeSingle() : {data:null};
-    setStudentDetails({name:student.full_name||"",admissionNumber:student.admission_number||"",course:student.course||"",department:student.department||"",company:(placement as any)?.organizations?.name||"",supervisor:confirmation?.company_contact_name||"",supervisorPhone:confirmation?.company_contact_phone||""});
+    setStudentDetails({name:student.full_name||"",admissionNumber:student.admission_number||"",course:student.course||"",department:student.department||"",company:(placement as any)?.organizations?.name||""});
     setPlacementId(placement?.id || null);
     const period = placement?.start_date && placement?.end_date
       ? { startDate: placement.start_date, endDate: placement.end_date }
@@ -223,39 +219,15 @@ export function StudentLogbookPage() {
     },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
   }
 
-  async function createQr() {
-    setQrBusy("placement"); setNotice("");
-    try {
-      const response = await fetch("/api/supervisor-qr/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not access the supervisor QR code.");
-      const dataUrl = await QRCode.toDataURL(result.url, { width: 420, margin: 2, errorCorrectionLevel: "H" });
-      setQr({ dataUrl, expiresAt: result.expiresAt, startDate: result.startDate, endDate: result.endDate, reused: !!result.reused });
-    } catch (error: any) { setNotice(error?.message || "Unable to access QR code."); }
-    finally { setQrBusy(""); }
-  }
-
-  function downloadSupervisorPass() {
-    if (!qr) return;
-    const w = window.open("", "_blank");
-    if (!w) { setNotice("Allow pop-ups to open the printable supervisor pass."); return; }
-    const esc = (v:string) => v.replace(/[&<>\"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch] || ch));
-    const field = (label:string,value:string) => `<div class="field"><small>${label}</small><b>${esc(value || "Not recorded")}</b></div>`;
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Workplace Supervisor Verification Pass</title><style>
-      @page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202735;margin:0;background:#fff}.sheet{max-width:760px;margin:0 auto;text-align:center;padding:12px 24px}.crest{width:92px;height:92px;object-fit:contain;margin:4px auto 10px}.school{font-size:22px;font-weight:700;margin:0 0 20px}.rule{height:2px;background:#d6a83c;width:90px;margin:0 auto 22px}.heading{font-size:20px;font-weight:800;margin:0 0 9px}.intro{font-size:13px;color:#586273;margin:0 0 18px}.name{font-size:21px;font-weight:800;margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 22px;text-align:left;margin:0 auto 22px;max-width:610px}.field{border-bottom:1px solid #dce1e8;padding:8px 2px}.field small{display:block;color:#687386;font-size:10px;font-weight:700;letter-spacing:.6px;margin-bottom:5px}.field b{font-size:13px}.qr{width:230px;height:230px;object-fit:contain;margin:8px auto 12px}.scan{font-size:14px;font-weight:800;margin:0 0 7px}.note{font-size:11px;color:#5d6675;line-height:1.5;max-width:520px;margin:0 auto}.valid{font-size:12px;font-weight:700;margin:16px 0}.footer{border-top:1px solid #dce1e8;margin:26px auto 0;padding-top:12px;font-size:10px;color:#667085}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{padding:0}}
-      </style></head><body><main class="sheet"><img class="crest" src="${location.origin}/sigalagala-crest.jpg"><h1 class="school">The Sigalagala National Polytechnic</h1><div class="rule"></div><h2 class="heading">WORKPLACE SUPERVISOR VERIFICATION PASS</h2><p class="intro">This pass identifies the student whose daily workplace activities are submitted for supervisor review.</p><p class="name">${esc(studentDetails.name)}</p><section class="grid">${field("REGISTRATION / ADMISSION NUMBER",studentDetails.admissionNumber)}${field("COURSE",studentDetails.course)}${field("DEPARTMENT",studentDetails.department)}${field("WORKPLACE / COMPANY",studentDetails.company)}${field("WORKPLACE SUPERVISOR",studentDetails.supervisor)}${field("SUPERVISOR CONTACT",studentDetails.supervisorPhone)}${field("ATTACHMENT START DATE",qr.startDate)}${field("ATTACHMENT END DATE",qr.endDate)}</section><img class="qr" src="${qr.dataUrl}" alt="Supervisor verification QR code"><p class="scan">SCAN TO REVIEW AND APPROVE DAILY ACTIVITIES</p><p class="note">The workplace supervisor should scan this QR code to view the student\u2019s submitted daily logbook activities and supporting photo evidence, then approve or reject each entry. The same QR code is used throughout the approved attachment period.</p><p class="valid">Valid for the approved three-month attachment period only.</p><div class="footer">Attachment Management System · Skills to Transform Livelihoods</div></main><script>window.onload=()=>setTimeout(()=>window.print(),500);</script></body></html>`);
-    w.document.close();
-  }
-
   const selectedEntry = entries.find(e => e.entry_date === selectedDate);
   const monthLabel = month.toLocaleDateString("en-KE", { month: "long", year: "numeric" });
 
   if (loading) return <div style={s.loading}>Loading your daily logbook…</div>;
 
   return <div style={s.page}>
-    <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record what you did at work, attach photo evidence and request supervisor approval.</p></div></div>
+    <div style={s.heading}><div><span style={s.eyebrow}>STUDENT WORK RECORD</span><h1 style={s.title}>Daily Logbook & Check-in</h1><p style={s.sub}>Record daily activities and GPS attendance. Weekly reports are reviewed remotely through the workplace supervisor QR.</p></div></div>
     {notice && <div role="status" style={s.notice}>{notice}<button onClick={() => setNotice("")} style={s.dismiss}><X size={15}/></button></div>}
-    <nav aria-label="Logbook sections" style={s.quickNav}><a href="#workplace-checkin">Workplace check-in</a><a href="#supervisor-qr">Supervisor QR</a><a href="#learning-calendar">Learning calendar</a><a href="#daily-record">Daily record</a><a href="#submitted-logbooks">Submitted logbooks</a></nav>
+    <nav aria-label="Logbook sections" style={s.quickNav}><a href="#workplace-checkin">Workplace check-in</a><a href="#weekly-training-log">Weekly training log</a><a href="#learning-calendar">Learning calendar</a><a href="#daily-record">Daily record</a><a href="#submitted-logbooks">Submitted logbooks</a></nav>
     <section id="workplace-checkin" style={s.panel}>
       <div style={s.panelHead}><div><h2 style={s.h2}><MapPin size={19}/> Workplace Check-in</h2><p style={s.muted}>Record your attendance at your attachment workplace using your device location.</p></div><span style={{...s.status,...(checkedInToday?{background:"#dcfce7",color:"#166534"}:{background:"#fff7ed",color:"#9a3412"})}}>{checkedInToday?"Checked in today":"Not checked in"}</span></div>
       <div style={s.checkinBox}>
