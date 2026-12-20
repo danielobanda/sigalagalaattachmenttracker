@@ -14,6 +14,84 @@ export type Database = {
   }
   public: {
     Tables: {
+      weekly_logs: {
+        Row: {
+          activity: string
+          challenges: string | null
+          created_at: string
+          entry_date: string
+          id: string
+          learnings: string | null
+          placement_id: string
+          reviewed_at: string | null
+          status: string
+          student_confirmed: boolean
+          student_id: string
+          submitted_at: string | null
+          supervisor_comment: string | null
+          supervisor_name: string | null
+          time_in: string | null
+          time_out: string | null
+          updated_at: string
+          week_number: number
+        }
+        Insert: {
+          activity: string
+          challenges?: string | null
+          created_at?: string
+          entry_date: string
+          id?: string
+          learnings?: string | null
+          placement_id: string
+          reviewed_at?: string | null
+          status?: string
+          student_confirmed?: boolean
+          student_id: string
+          submitted_at?: string | null
+          supervisor_comment?: string | null
+          supervisor_name?: string | null
+          time_in?: string | null
+          time_out?: string | null
+          updated_at?: string
+          week_number: number
+        }
+        Update: {
+          activity?: string
+          challenges?: string | null
+          created_at?: string
+          entry_date?: string
+          id?: string
+          learnings?: string | null
+          placement_id?: string
+          reviewed_at?: string | null
+          status?: string
+          student_confirmed?: boolean
+          student_id?: string
+          submitted_at?: string | null
+          supervisor_comment?: string | null
+          supervisor_name?: string | null
+          time_in?: string | null
+          time_out?: string | null
+          updated_at?: string
+          week_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_logs_placement_id_fkey"
+            columns: ["placement_id"]
+            isOneToOne: false
+            referencedRelation: "placements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_logs_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assessments: {
         Row: {
           assessed_at: string | null
