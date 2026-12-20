@@ -148,6 +148,9 @@ begin
     end if;
     new.supervisor_comment := old.supervisor_comment;
     new.supervisor_name := old.supervisor_name;
+    new.supervisor_latitude := old.supervisor_latitude;
+    new.supervisor_longitude := old.supervisor_longitude;
+    new.location_verified_at := old.location_verified_at;
     new.reviewed_at := old.reviewed_at;
     new.submitted_at := old.submitted_at;
   end if;
