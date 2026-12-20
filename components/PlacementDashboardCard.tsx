@@ -1,0 +1,14 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {Building2,CalendarDays,MapPin,Pencil} from "lucide-react";
+import {createClient} from "@/lib/supabase/client";
+export function PlacementDashboardCard(){
+ const [placement,setPlacement]=useState<any>(null),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;(async()=>{const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){if(active)setLoading(false);return}let student:any=null;const {data:s}=await db.from("students").select("id").eq("profile_id",user.id).maybeSingle();student=s;if(!student){const r=await fetch("/api/student/resolve-account",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();student=j.student}if(!student?.id){if(active)setLoading(false);return}const {data:p}=await db.from("placements").select("id,status,start_date,end_date,organizations(name,physical_address)").eq("student_id",student.id).order("created_at",{ascending:false}).limit(1).maybeSingle();if(active){setPlacement(p);setLoading(false)}})();return()=>{active=false}},[]);
+ const status=placement?.status==="active"||placement?.status==="completed"?"Approved":placement?.status==="rejected"?"Returned":placement?"Pending review":"Not submitted";
+ return <section style={{background:"#fff",border:"1px solid #e7ebf1",borderRadius:14,padding:20,margin:"0 0 18px",boxShadow:"0 3px 12px rgba(15,23,42,.03)"}}>
+ <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:10}}><div style={{display:"flex",alignItems:"center",gap:12}}><div style={{width:42,height:42,borderRadius:11,background:"#eef4f0",color:"#1d4f38",display:"grid",placeItems:"center"}}><Building2 size={21}/></div><div><b style={{display:"block",fontSize:15,color:"#172033"}}>My Company / Where I’m Attached</b><span style={{fontSize:12,color:"#64748b"}}>{loading?"Loading placement…":placement?.organizations?.name||"No workplace submitted yet"}</span></div></div><Link href="/placement" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 13px",borderRadius:8,border:"1px solid #d7e2da",color:"#174b35",textDecoration:"none",fontSize:12,fontWeight:700}}><Pencil size={14}/>Edit</Link></div>
+ {placement&&<div style={{display:"flex",gap:18,flexWrap:"wrap",fontSize:11,color:"#64748b"}}><span><MapPin size={13} style={{display:"inline",verticalAlign:"middle"}}/> {placement.organizations?.physical_address||"Physical address not recorded"}</span><span><CalendarDays size={13} style={{display:"inline",verticalAlign:"middle"}}/> {placement.start_date} – {placement.end_date}</span><span style={{fontWeight:800,color:status==="Approved"?"#166534":status==="Returned"?"#b42318":"#92400e"}}>{status}</span></div>}
+ </section>
+}
