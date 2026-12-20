@@ -114,6 +114,14 @@ begin
     raise exception 'This date is outside the 12-week digital logbook period.';
   end if;
   new.week_number := v_week;
+  if coalesce(auth.jwt() ->> 'role', '') = 'authenticated' and exists (
+    select 1 from public.weekly_logs wl
+    where wl.student_id = new.student_id and wl.placement_id = new.placement_id
+      and wl.week_number = v_week and wl.status in ('submitted','approved')
+      and (tg_op = 'INSERT' or wl.id <> new.id)
+  ) then
+    raise exception 'This week has already been submitted or approved and is locked.';
+  end if;
   new.updated_at := now();
   return new;
 end;
@@ -121,7 +129,7 @@ $$;
 
 drop trigger if exists trg_set_weekly_log_period on public.weekly_logs;
 create trigger trg_set_weekly_log_period
-before insert or update of student_id, placement_id, entry_date
+before insert or update
 on public.weekly_logs
 for each row execute function public.set_weekly_log_period();
 
