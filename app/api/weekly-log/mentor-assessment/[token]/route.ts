@@ -16,6 +16,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{token:st
   const name=String(form.get("supervisorName")||"").trim(),signature=String(form.get("signature")||"").trim(),comment=String(form.get("comment")||"").trim(),date=String(form.get("date")||new Date().toISOString().slice(0,10)),didActivities=String(form.get("didActivitiesUnderSupervision")||"yes")==="yes";
   if(name.length<2||name.length>120||signature.length<2||signature.length>160||comment.length>3000||!/^d{4}-d{2}-d{2}$/.test(date))return NextResponse.json({error:"Enter the assessor's name, signature, date and a valid Yes/No assessment."},{status:400});
   const file=form.get("stamp");
+  if(!(file instanceof File)||file.size===0)return NextResponse.json({error:"Upload the workplace's official stamp to complete the mentor assessment."},{status:400});
   let stampUrl:string|null=null;
   if(file instanceof File&&file.size>0){
    if(file.size>5*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))return NextResponse.json({error:"Stamp must be a PNG, JPEG or WebP image up to 5 MB."},{status:400});
