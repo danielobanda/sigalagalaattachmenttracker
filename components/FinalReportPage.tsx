@@ -14,7 +14,7 @@ const fields:[keyof Report,string,string][]=[
 ];
 export function FinalReportPage(){
  const [report,setReport]=useState<Report>({}),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState("");
- async function load(){const r=await fetch("/api/final-report",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Could not load report.");setData(j);setReport(j.report||{})}
+ async function load(){await fetch("/api/student/resolve-account",{method:"POST",headers:{"Content-Type":"application/json"}});const r=await fetch("/api/final-report",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Could not load report.");setData(j);setReport(j.report||{})}
  useEffect(()=>{void load().catch(e=>setNotice(e.message)).finally(()=>setLoading(false))},[]);
  async function save(){setBusy(true);setNotice("");try{const r=await fetch("/api/final-report",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(report)});const j=await r.json();if(!r.ok)throw new Error(j.error||"Save failed.");setNotice(j.message||"Report saved.")}catch(e:any){setNotice(e.message)}finally{setBusy(false)}}
  if(loading)return <div className="loading">Loading your final report…</div>;
