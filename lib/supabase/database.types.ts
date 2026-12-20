@@ -30,6 +30,9 @@ export type Database = {
           submitted_at: string | null
           supervisor_comment: string | null
           supervisor_name: string | null
+          supervisor_latitude: number | null
+          supervisor_longitude: number | null
+          location_verified_at: string | null
           time_in: string | null
           time_out: string | null
           updated_at: string
