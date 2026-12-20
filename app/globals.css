@@ -224,3 +224,43 @@
   .reportStudentDetails{background:#f8faf8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .monthSummaryHeader{background:#f5f8f5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+
+/* Responsive ILO placement verification workspace */
+.iloPlacementWorkspace{min-width:0;width:100%}
+.iloReviewPanel{min-width:0}
+.iloReviewLayout{min-width:0}
+.iloPlacementList,.iloPlacementDetail{min-width:0}
+.iloPlacementWorkspace input,.iloPlacementWorkspace textarea{min-width:0;max-width:100%}
+.iloPlacementWorkspace button,.iloPlacementWorkspace a{touch-action:manipulation}
+@media(max-width:760px){
+  .iloPlacementWorkspace{gap:13px!important}
+  .iloPlacementWorkspace>header{padding:17px!important;align-items:stretch!important;flex-direction:column!important}
+  .iloPlacementWorkspace>header h1{font-size:21px!important}
+  .iloPlacementWorkspace>header button{width:100%;min-height:42px}
+  .iloPlacementWorkspace>section:nth-of-type(1){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .iloPlacementWorkspace>section:nth-of-type(1)>div{padding:12px!important;gap:9px!important;min-width:0}
+  .iloPlacementWorkspace>section:nth-of-type(1)>div>div:last-child{min-width:0}
+  .iloPlacementWorkspace>section:nth-of-type(1)>div>div:last-child>div:first-child{font-size:10px!important}
+  .iloPlacementWorkspace>section:nth-of-type(1)>div>div:last-child>div:nth-child(2){font-size:24px!important}
+  .iloReviewPanel>div:first-child{align-items:flex-start!important;flex-direction:column!important;padding:14px!important}
+  .iloReviewPanel>div:first-child>div:last-child{width:100%;display:flex;overflow-x:auto;flex-wrap:nowrap!important;padding-bottom:3px;scrollbar-width:thin}
+  .iloReviewPanel>div:first-child>div:last-child button{flex:0 0 auto;min-height:38px}
+  .iloReviewLayout{grid-template-columns:minmax(0,1fr)!important;min-height:0!important}
+  .iloPlacementList{border-right:0!important;border-bottom:1px solid var(--border,#e2e8f0);padding:12px!important}
+  .iloPlacementList>div:last-child{display:flex!important;overflow-x:auto;gap:8px!important;padding-bottom:3px}
+  .iloPlacementList>div:last-child>button{flex:0 0 min(78vw,285px);min-width:0}
+  .iloPlacementDetail{padding:15px!important}
+  .iloPlacementDetail h2{overflow-wrap:anywhere}
+  .iloPlacementDetail>div[style*="grid-template-columns"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .iloPlacementDetail textarea{width:100%;font-size:16px!important}
+  .iloPlacementDetail a{min-height:36px;display:inline-flex;align-items:center}
+  .iloPlacementDetail button{min-height:42px}
+  .iloHistoryRow{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+}
+@media(max-width:420px){
+  .iloPlacementWorkspace>section:nth-of-type(1){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .iloPlacementWorkspace>section:nth-of-type(1)>div{padding:10px!important}
+  .iloPlacementDetail>div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+  .iloPlacementDetail>div[style*="display:flex"] button{width:100%}
+}
