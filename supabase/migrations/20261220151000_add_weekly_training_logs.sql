@@ -109,8 +109,8 @@ begin
     raise exception 'The log date must fall within the approved attachment period.';
   end if;
 
-  v_week := floor((new.entry_date - v_start)::numeric / 7)::integer + 1;
-  if v_week < 1 or v_week > 12 then
+  v_week := least(12, floor((new.entry_date - v_start)::numeric / 7)::integer + 1);
+  if v_week < 1 then
     raise exception 'This date is outside the 12-week digital logbook period.';
   end if;
   new.week_number := v_week;
