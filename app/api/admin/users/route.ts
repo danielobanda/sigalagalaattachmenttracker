@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
     if (kind !== "staff" || !allowedRoles.includes(role)) {
       return NextResponse.json({ error: "Only Lecturer / HOD, Departmental Industrial Liaison Officer (DILO) and Attachment Office (ILO) staff accounts can be created here. DILO accounts require a department. Workplace supervisors use the placement QR approval process and must not have portal accounts." }, { status: 400 });
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (role === "dilo" && !departmentId) {\n      return NextResponse.json({ error: "A DILO account must be assigned to a department." }, { status: 400 });\n    }\n    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "A valid staff email address is required." }, { status: 400 });
     }
     const { data: duplicateEmail } = await auth.admin.from("profiles").select("id").eq("contact_email", email).maybeSingle();
