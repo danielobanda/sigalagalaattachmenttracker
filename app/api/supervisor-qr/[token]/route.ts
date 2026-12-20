@@ -19,6 +19,7 @@ function normalizePhone(value: string) {
 }
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ token: string }> }) {
+  return NextResponse.json({ error: "Daily supervisor approvals have been replaced by weekly digital logbook review. Use the new workstation QR link." }, { status: 410 });
   try {
     const { token } = await context.params;
     if (!token || token.length < 32 || token.length > 100) return NextResponse.json({ error: "This verification link is invalid." }, { status: 404 });
@@ -76,6 +77,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ to
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ token: string }> }) {
+  return NextResponse.json({ error: "Daily supervisor approvals have been replaced by weekly digital logbook review. Use the new workstation QR link." }, { status: 410 });
   try {
     const { token } = await context.params;
     if (!token || token.length < 32 || token.length > 100) return NextResponse.json({ error: "This verification link is invalid." }, { status: 404 });
