@@ -128,7 +128,7 @@ export function WeeklyLogPage() {
         <label>What did you learn?<textarea rows={3} value={learnings} onChange={e=>setLearnings(e.target.value)} placeholder="Skills, tools and knowledge gained"/></label>
         <label>Challenges encountered<textarea rows={3} value={challenges} onChange={e=>setChallenges(e.target.value)} placeholder="Any challenges and how you handled them"/></label>
         <label className="checkLine"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm this entry accurately describes work completed at my approved workstation.</label>
-        <div className="buttonRow"><button className="primary" disabled={busy || currentWeekRows.some(r=>r.status==="submitted"||r.status==="approved")}><Save size={16}/>{busy?"Saving…":editing?"Update draft":"Save daily entry"}</button><button type="button" className="secondary" onClick={()=>{setEditing(null);setActivity("");setLearnings("");setChallenges("");setConfirmed(false)}}>Clear form</button></div>
+        <div className="buttonRow"><button className="primary" disabled={busy || currentWeekRows.some(r=>r.status==="submitted"||r.status==="approved")}><Save size={16}/>{busy?"Saving…":editing?"Update draft":"Save daily entry"}</button><button type="button" className="secondaryAction" onClick={()=>{setEditing(null);setActivity("");setLearnings("");setChallenges("");setConfirmed(false)}}>Clear form</button></div>
       </form>
     </section>
     <section className="panel">
@@ -144,8 +144,8 @@ export function WeeklyLogPage() {
     <section className="panel">
       <div className="panelTitle"><div><b>Workplace supervisor verification</b><small>No supervisor account is created. The supervisor opens a secure QR link for this placement.</small></div><ShieldCheck/></div>
       <p>Once you submit a week, show the QR code to your workplace supervisor. They can review and approve or return the weekly report from their phone.</p>
-      <button className="secondary" onClick={()=>void createSupervisorQr()} disabled={busy}><QrCode size={16}/>Generate supervisor QR</button>
-      {qrImage&&<div className="qrPanel"><img src={qrImage} alt="Supervisor weekly review QR code"/><p>{reviewUrl}</p><button className="secondary" onClick={()=>navigator.clipboard?.writeText(reviewUrl)}>Copy secure review link</button></div>}
+      <button className="secondaryAction" onClick={()=>void createSupervisorQr()} disabled={busy}><QrCode size={16}/>Generate supervisor QR</button>
+      {qrImage&&<div className="qrPanel"><img src={qrImage} alt="Supervisor weekly review QR code"/><p>{reviewUrl}</p><button className="secondaryAction" onClick={()=>navigator.clipboard?.writeText(reviewUrl)}>Copy secure review link</button></div>}
     </section>
     <section className="panel"><div className="panelTitle"><div><b>All 12 weeks</b><small>Progress across your attachment period.</small></div><Clock3/></div>
       <div className="weekProgress">{Array.from({length:12},(_,i)=>{const n=i+1;const group=rows.filter(r=>r.week_number===n);const status=group.some(r=>r.status==="approved")?"Approved":group.some(r=>r.status==="submitted")?"Submitted":group.some(r=>r.status==="rejected")?"Rejected":group.length?"Draft":"Not started";return <button key={n} className="weekProgressItem" onClick={()=>{const d=new Date(placement.start_date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+(n-1)*7);setDate(d.toISOString().slice(0,10));}}><b>Week {n}</b><span>{status}</span></button>})}</div>
