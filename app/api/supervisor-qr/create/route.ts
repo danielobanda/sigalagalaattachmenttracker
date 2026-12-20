@@ -6,6 +6,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  return NextResponse.json({ error: "Student-generated daily supervisor QR codes are retired. The ILO or System Admin issues workplace QR links from /workstation-qr." }, { status: 410 });
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
