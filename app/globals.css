@@ -473,3 +473,5 @@
  .printLog{margin:12pt 0;page-break-inside:avoid}
  .printLog h3{font-size:12pt;margin:0 0 6pt}
 }
+
+.gpsEvidence{margin:12px 0;padding:12px;background:#f4f8f5;border:1px solid #dfe9e1;border-radius:5px;font-size:11px}.gpsEvidence>b{display:block;margin-bottom:8px}.gpsEvidence>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:5px 0;border-top:1px solid #e2eae3}.gpsEvidence a{color:#17633f;font-weight:700}
