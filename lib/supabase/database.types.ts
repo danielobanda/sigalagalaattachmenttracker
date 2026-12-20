@@ -32,6 +32,7 @@ export type Database = {
           supervisor_name: string | null
           supervisor_latitude: number | null
           supervisor_longitude: number | null
+          supervisor_location_accuracy: number | null
           location_verified_at: string | null
           time_in: string | null
           time_out: string | null
@@ -55,6 +56,7 @@ export type Database = {
           supervisor_name?: string | null
           supervisor_latitude?: number | null
           supervisor_longitude?: number | null
+          supervisor_location_accuracy?: number | null
           location_verified_at?: string | null
           time_in?: string | null
           time_out?: string | null
