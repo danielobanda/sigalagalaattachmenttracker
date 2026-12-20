@@ -102,7 +102,7 @@ begin
   from public.placements p
   where p.id = new.placement_id and p.student_id = new.student_id;
 
-  if not found or v_start is null or v_end is null or v_status <> 'active' then
+  if not found or v_start is null or v_end is null or v_status not in ('active','completed') then
     raise exception 'An institution-approved active placement with dates is required.';
   end if;
   if new.entry_date < v_start or new.entry_date > v_end then
