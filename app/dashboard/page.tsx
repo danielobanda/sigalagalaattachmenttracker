@@ -6,6 +6,7 @@ import { Activity, BookOpen, Building2, CalendarDays, Check, MapPin, X } from "l
 import { createClient } from "@/lib/supabase/client";
 import { PortalApp } from "@/components/TrackerApp";
 import { WeeklyLogDashboardCard } from "@/components/WeeklyLogDashboardCard";
+import { PlacementDashboardCard } from "@/components/PlacementDashboardCard";
 
 type StudentLog = {
   id: string;
@@ -287,6 +288,8 @@ function StudentDashboard() {
             <small style={styles.statHint}>Awaiting review</small>
           </article>
         </section>
+
+        <PlacementDashboardCard />
 
         <WeeklyLogDashboardCard />
 
