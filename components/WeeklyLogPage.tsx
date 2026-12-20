@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { BookOpen, CalendarDays, CheckCircle2, Clock3, QrCode, Save, Send, ShieldCheck } from "lucide-react";
 
@@ -27,8 +26,6 @@ export function WeeklyLogPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [qrImage, setQrImage] = useState("");
-  const [reviewUrl, setReviewUrl] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -98,16 +95,6 @@ export function WeeklyLogPage() {
     setBusy(false);
   }
 
-  async function createSupervisorQr() {
-    setBusy(true); setNotice("");
-    try {
-      const response = await fetch("/api/weekly-log/qr", { method: "POST" });
-      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Could not create supervisor link.");
-      setReviewUrl(result.url); setQrImage(await QRCode.toDataURL(result.url, { width: 220, margin: 2 }));
-      setNotice("Show this QR code to your workplace supervisor when the weekly report is ready for review.");
-    } catch (error: any) { setNotice(error.message || "Could not create supervisor QR."); }
-    setBusy(false);
-  }
 
   if (loading) return <main className="loading">Loading your weekly training log…</main>;
   if (!placement) return <main className="pageShell"><section className="panel"><h1>Weekly Training Log</h1><p>{notice || "An approved placement is required."}</p></section></main>;
@@ -143,10 +130,8 @@ export function WeeklyLogPage() {
       {currentWeekRows.some(r=>!r.student_confirmed)&&<small className="formHint">Confirm each daily entry before submitting the week.</small>}
     </section>
     <section className="panel">
-      <div className="panelTitle"><div><b>Workplace supervisor verification</b><small>No supervisor account is created. The supervisor opens a secure QR link for this placement.</small></div><ShieldCheck/></div>
-      <p>Once you submit a week, show the QR code to your workplace supervisor. They can review and approve or return the weekly report from their phone.</p>
-      <button className="secondaryAction" onClick={()=>void createSupervisorQr()} disabled={busy}><QrCode size={16}/>Generate supervisor QR</button>
-      {qrImage&&<div className="qrPanel"><img src={qrImage} alt="Supervisor weekly review QR code"/><p>{reviewUrl}</p><button className="secondaryAction" onClick={()=>navigator.clipboard?.writeText(reviewUrl)}>Copy secure review link</button></div>}
+      <div className="panelTitle"><div><b>Workplace supervisor verification</b><small>Supervisors do not need accounts. The Attachment Office issues the secure QR link to the approved workplace.</small></div><ShieldCheck/></div>
+      <p>After submitting a week, the workplace supervisor opens the link issued by the ILO or System Admin to review and approve or return the weekly report.</p>
     </section>
     <section className="panel"><div className="panelTitle"><div><b>All 12 weeks</b><small>Progress across your attachment period.</small></div><Clock3/></div>
       <div className="weekProgress">{Array.from({length:12},(_,i)=>{const n=i+1;const group=rows.filter(r=>r.week_number===n);const status=group.some(r=>r.status==="approved")?"Approved":group.some(r=>r.status==="submitted")?"Submitted":group.some(r=>r.status==="rejected")?"Rejected":group.length?"Draft":"Not started";return <button key={n} className="weekProgressItem" onClick={()=>{const d=new Date(placement.start_date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+(n-1)*7);setDate(d.toISOString().slice(0,10));}}><b>Week {n}</b><span>{status}</span></button>})}</div>
