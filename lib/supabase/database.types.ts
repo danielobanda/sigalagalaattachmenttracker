@@ -53,6 +53,9 @@ export type Database = {
           submitted_at?: string | null
           supervisor_comment?: string | null
           supervisor_name?: string | null
+          supervisor_latitude?: number | null
+          supervisor_longitude?: number | null
+          location_verified_at?: string | null
           time_in?: string | null
           time_out?: string | null
           updated_at?: string
@@ -73,6 +76,9 @@ export type Database = {
           submitted_at?: string | null
           supervisor_comment?: string | null
           supervisor_name?: string | null
+          supervisor_latitude?: number | null
+          supervisor_longitude?: number | null
+          location_verified_at?: string | null
           time_in?: string | null
           time_out?: string | null
           updated_at?: string
@@ -98,34 +104,58 @@ export type Database = {
       assessments: {
         Row: {
           assessed_at: string | null
+          assessment_date: string | null
           assessment_type: string
           assessor_id: string | null
+          assessor_name: string | null
+          assessor_type: string | null
           comments: string | null
           created_at: string
+          did_activities_under_supervision: boolean | null
           id: string
           placement_id: string
           score: number | null
+          scores_json: Json | null
+          signature: string | null
+          stamp_url: string | null
+          total_score: number | null
         }
         ComputedFields: never
         Insert: {
           assessed_at?: string | null
+          assessment_date?: string | null
           assessment_type: string
           assessor_id?: string | null
+          assessor_name?: string | null
+          assessor_type?: string | null
           comments?: string | null
           created_at?: string
+          did_activities_under_supervision?: boolean | null
           id?: string
           placement_id: string
           score?: number | null
+          scores_json?: Json | null
+          signature?: string | null
+          stamp_url?: string | null
+          total_score?: number | null
         }
         Update: {
           assessed_at?: string | null
+          assessment_date?: string | null
           assessment_type?: string
           assessor_id?: string | null
+          assessor_name?: string | null
+          assessor_type?: string | null
           comments?: string | null
           created_at?: string
+          did_activities_under_supervision?: boolean | null
           id?: string
           placement_id?: string
           score?: number | null
+          scores_json?: Json | null
+          signature?: string | null
+          stamp_url?: string | null
+          total_score?: number | null
         }
         Relationships: [
           {
