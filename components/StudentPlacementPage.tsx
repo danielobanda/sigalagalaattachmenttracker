@@ -24,33 +24,33 @@ export function StudentPlacementPage(){
  const [documents,setDocuments]=useState<DocumentRow[]>([]);
  const [documentType,setDocumentType]=useState("Acceptance Letter");
  const [file,setFile]=useState<File|null>(null);
- const [company,setCompany]=useState(""),[location,setLocation]=useState(""),[supervisor,setSupervisor]=useState(""),[phone,setPhone]=useState(""),[startDate,setStartDate]=useState(""),[endDate,setEndDate]=useState("");
+ const [company,setCompany]=useState(""),[location,setLocation]=useState(""),[postalAddress,setPostalAddress]=useState(""),[orgTelephone,setOrgTelephone]=useState(""),[orgEmail,setOrgEmail]=useState(""),[startDate,setStartDate]=useState(""),[endDate,setEndDate]=useState("");
  async function load(){
   setLoading(true); const db=createClient(); const {data:auth}=await db.auth.getUser();
   if(!auth.user){setNotice("Please sign in again.");setLoading(false);return}
   const {data:st,error}=await db.from("students").select("id,full_name,admission_number,course").eq("profile_id",auth.user.id).maybeSingle();
   if(error||!st){setNotice("Your student register record is not linked. Contact the Registrar.");setLoading(false);return}
   setStudent(st);
-  const {data:pl}=await db.from("placements").select("*,organizations(name,physical_address)").eq("student_id",st.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const {data:pl}=await db.from("placements").select("*,organizations(name,physical_address,postal_address,contact_phone,contact_email)").eq("student_id",st.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
   setPlacement(pl||null);
   if(pl){
-   setCompany(pl.organizations?.name||"");setLocation(pl.organizations?.physical_address||"");setStartDate(pl.start_date||"");setEndDate(pl.end_date||"");
+   setCompany(pl.organizations?.name||"");setLocation(pl.organizations?.physical_address||"");setPostalAddress(pl.organizations?.postal_address||"");setOrgTelephone(pl.organizations?.contact_phone||"");setOrgEmail(pl.organizations?.contact_email||"");setStartDate(pl.start_date||"");setEndDate(pl.end_date||"");
    const [{data:conf},{data:docs}]=await Promise.all([
     db.from("student_placement_confirmations").select("*").eq("student_id",st.id).eq("placement_id",pl.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
     db.from("attachment_documents").select("id,original_name,document_type,mime_type,created_at,object_path").eq("student_id",st.id).eq("placement_id",pl.id).order("created_at",{ascending:false})
    ]);
-   setSupervisor(conf?.company_contact_name||"");setPhone(conf?.company_contact_phone||"");setVerified(!!conf?.institution_verified_at);setReviewNote(conf?.verification_comment||"");setDocuments(docs||[]);
-  } else {setCompany("");setLocation("");setSupervisor("");setPhone("");setStartDate("");setEndDate("");setVerified(false);setReviewNote("");setDocuments([])}
+   setVerified(!!conf?.institution_verified_at);setReviewNote(conf?.verification_comment||"");setDocuments(docs||[]);
+  } else {setCompany("");setLocation("");setPostalAddress("");setOrgTelephone("");setOrgEmail("");setStartDate("");setEndDate("");setVerified(false);setReviewNote("");setDocuments([])}
   setLoading(false);
  }
  useEffect(()=>{void load()},[]);
  async function submit(){
-  if(!company.trim()||!location.trim()||!supervisor.trim()||!phone.trim()||!startDate){setNotice("Complete the company, location, supervisor name, supervisor phone number and attachment start date.");return}
+  if(!company.trim()||!location.trim()||!postalAddress.trim()||!orgTelephone.trim()||!orgEmail.trim()||!startDate){setNotice("Complete the organisation name, telephone, email, postal and physical addresses, and attachment start date.");return}
   const calculatedEndDate=threeMonthEnd(startDate);
   if(!calculatedEndDate){setNotice("Choose a valid attachment start date.");return}
   if(endDate!==calculatedEndDate)setEndDate(calculatedEndDate);
   setBusy(true);setNotice("");
-  try{const response=await fetch("/api/student/placement-submission",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company,companyLocation:location,supervisor,supervisorPhone:phone,startDate,endDate})});
+  try{const response=await fetch("/api/student/placement-submission",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company,companyLocation:location,companyPostalAddress:postalAddress,companyTelephone:orgTelephone,companyEmail:orgEmail,startDate,endDate})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Placement submission failed.");
    setNotice("Placement details submitted. Upload your acceptance letter and supporting documents below.");await load();
   }catch(e:any){setNotice(e.message||"Could not submit placement.")}finally{setBusy(false)}
@@ -93,12 +93,13 @@ export function StudentPlacementPage(){
    {placement?.status==="rejected"&&<div className="complianceNotice" style={{marginTop:14}}><b>ILO feedback:</b> {reviewNote||"Your submission was returned. Review the details and documents, make corrections, then resubmit."}</div>}
    {verified&&<div className="complianceNotice" style={{marginTop:14}}><ShieldCheck size={16}/> Your placement has been approved by the Attachment Office.</div>}
   </section>
-  <section className="panel formPanel"><div className="panelTitle"><div><b>Workplace and supervisor details</b><small>Enter accurate details for your attachment placement.</small></div><Building2/></div>
+  <section className="panel formPanel"><div className="panelTitle"><div><b>Organisation and workstation details</b><small>Enter the organisation contact and physical location. No supervisor account or supervisor contact form is required.</small></div><Building2/></div>
    <div className="formGrid">
     <label>Attachment company / organisation<input value={company} disabled={locked} onChange={e=>setCompany(e.target.value)} placeholder="Company or organisation name"/></label>
     <label>Company location / physical address<input value={location} disabled={locked} onChange={e=>setLocation(e.target.value)} placeholder="Town, street or physical address"/></label>
-    <label>Workplace supervisor full name<input value={supervisor} disabled={locked} onChange={e=>setSupervisor(e.target.value)} placeholder="Supervisor's full name"/></label>
-    <label>Supervisor phone number<input value={phone} disabled={locked} onChange={e=>setPhone(e.target.value)} placeholder="e.g. 07xx xxx xxx" inputMode="tel"/></label>
+    <label>Organisation postal address<input value={postalAddress} disabled={locked} onChange={e=>setPostalAddress(e.target.value)} placeholder="P.O. Box and postal code"/></label>
+    <label>Organisation telephone<input value={orgTelephone} disabled={locked} onChange={e=>setOrgTelephone(e.target.value)} placeholder="Official organisation telephone" inputMode="tel"/></label>
+    <label>Organisation email<input type="email" value={orgEmail} disabled={locked} onChange={e=>setOrgEmail(e.target.value)} placeholder="Official organisation email"/></label>
     <label>Attachment start date<input type="date" value={startDate} disabled={locked} onChange={e=>{setStartDate(e.target.value);setEndDate(threeMonthEnd(e.target.value));}}/></label>
     <label>Calculated attachment end date<input type="date" value={endDate} readOnly disabled/><small>Automatically fixed to exactly three calendar months (inclusive).</small></label>
    </div>
