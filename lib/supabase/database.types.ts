@@ -581,42 +581,54 @@ export type Database = {
         Row: {
           academic_year: string | null
           admission_number: string
+          campus: string | null
           course: string | null
           created_at: string
           department_id: string | null
           email: string | null
           full_name: string
           id: string
+          id_number: string | null
           phone: string | null
+          postal_address: string | null
           profile_id: string | null
           updated_at: string
+          year_of_study: string | null
         }
         ComputedFields: never
         Insert: {
           academic_year?: string | null
           admission_number: string
+          campus?: string | null
           course?: string | null
           created_at?: string
           department_id?: string | null
           email?: string | null
           full_name: string
           id?: string
+          id_number?: string | null
           phone?: string | null
+          postal_address?: string | null
           profile_id?: string | null
           updated_at?: string
+          year_of_study?: string | null
         }
         Update: {
           academic_year?: string | null
           admission_number?: string
+          campus?: string | null
           course?: string | null
           created_at?: string
           department_id?: string | null
           email?: string | null
           full_name?: string
           id?: string
+          id_number?: string | null
           phone?: string | null
+          postal_address?: string | null
           profile_id?: string | null
           updated_at?: string
+          year_of_study?: string | null
         }
         Relationships: [
           {
