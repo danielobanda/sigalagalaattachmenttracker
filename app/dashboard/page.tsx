@@ -21,6 +21,7 @@ type DashboardData = {
   attendanceDates: string[];
   logs: StudentLog[];
   checkedInToday: boolean;
+  profileComplete: boolean;
 };
 
 function nairobiDate(value = new Date()) {
@@ -73,6 +74,7 @@ function StudentDashboard() {
     attendanceDates: [],
     logs: [],
     checkedInToday: false,
+    profileComplete: false,
   });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -106,7 +108,7 @@ function StudentDashboard() {
 
       const { data: student } = await supabase
         .from("students")
-        .select("id, full_name, course")
+        .select("id, full_name, course, admission_number, id_number, phone, campus, year_of_study, postal_address, email, department_id")
         .eq("profile_id", authUser.id)
         .maybeSingle();
 
@@ -157,6 +159,7 @@ function StudentDashboard() {
         attendanceDates,
         logs,
         checkedInToday: attendanceDates.includes(today),
+        profileComplete: Boolean(student.full_name?.trim() && student.admission_number?.trim() && student.id_number?.trim() && student.phone?.trim() && student.campus?.trim() && student.year_of_study?.trim() && student.postal_address?.trim() && student.email?.trim() && student.course?.trim() && student.department_id),
       });
       setLoading(false);
     }
@@ -241,7 +244,7 @@ function StudentDashboard() {
             <h1 style={styles.greeting}>{greeting()}, {data.name}</h1>
             <p style={styles.subheading}>{data.course} <span style={styles.dot}>•</span> <Building2 size={15} /> {data.company}</p>
           </div>
-          <Link href="/profile" style={styles.profileLink}>My Profile</Link>
+          <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><span style={{fontSize:11,fontWeight:800,padding:"7px 10px",borderRadius:99,background:data.profileComplete?"#dcfce7":"#fef3c7",color:data.profileComplete?"#166534":"#92400e"}}>Profile: {data.profileComplete?"Complete":"Incomplete"}</span><Link href="/profile" style={styles.profileLink}>My Profile</Link></div>
         </header>
 
         {!data.checkedInToday ? (
