@@ -9,7 +9,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{token:st
   const db=createSupabaseClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});
   const hash=createHash("sha256").update(token).digest("hex");
   const {data:qr}=await db.from("supervisor_placement_qr_tokens").select("id,student_id,placement_id,created_by,expires_at,revoked_at").eq("token_hash",hash).maybeSingle();
-  if(!qr||qr.revoked_at||new Date(qr.expires_at).getTime()<=Date.now())return NextResponse.json({error:"This workplace link has expired."},{status:410});
+  if(!qr||qr.revoked_at||!qr.created_by||new Date(qr.expires_at).getTime()<=Date.now())return NextResponse.json({error:"This workplace link has expired."},{status:410});const {data:issuer}=await db.from("profiles").select("role,is_active").eq("id",qr.created_by).maybeSingle();if(!issuer?.is_active||!["admin","ilo"].includes(issuer.role))return NextResponse.json({error:"This QR was not issued by the Attachment Office."},{status:403});
   const {data:placement}=await db.from("placements").select("id,status").eq("id",qr.placement_id).eq("student_id",qr.student_id).maybeSingle();
   if(!placement||!["active","completed"].includes(placement.status))return NextResponse.json({error:"Only an approved attachment can be assessed."},{status:409});
   const form=await request.formData();
