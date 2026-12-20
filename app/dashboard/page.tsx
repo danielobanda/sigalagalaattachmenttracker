@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, BookOpen, Building2, CalendarDays, Check, MapPin, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { PortalApp } from "@/components/TrackerApp";
+import { WeeklyLogDashboardCard } from "@/components/WeeklyLogDashboardCard";
 
 type StudentLog = {
   id: string;
@@ -283,6 +284,8 @@ function StudentDashboard() {
             <small style={styles.statHint}>Awaiting review</small>
           </article>
         </section>
+
+        <WeeklyLogDashboardCard />
 
         <section style={styles.panel}>
           <div style={styles.sectionHeading}>
